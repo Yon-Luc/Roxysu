@@ -455,6 +455,7 @@ export function StatsPage({
           <SkillCard
             mode={ratingMode}
             axis={skillAxis}
+            keyCount={keyCount}
             band="push"
             title={dict?.stats.bandPush ?? "Push"}
             hint={dict?.stats.hintPush ?? "90%+ clears"}
@@ -481,6 +482,7 @@ export function StatsPage({
           <SkillCard
             mode={ratingMode}
             axis={skillAxis}
+            keyCount={keyCount}
             band="accuracy"
             title={dict?.stats.bandAccuracy ?? "Accuracy"}
             hint={dict?.stats.hintAccuracy ?? "99%+ clears"}
@@ -509,6 +511,7 @@ export function StatsPage({
           <SkillCard
             mode={ratingMode}
             axis={skillAxis}
+            keyCount={keyCount}
             band="consistency"
             title={dict?.stats.bandConsistency ?? "Consistency"}
             hint={dict?.stats.hintConsistency ?? "96%+ clears"}
@@ -605,7 +608,7 @@ export function StatsPage({
                   contentStyle={charts.tooltip}
                   labelFormatter={formatChartDay}
                   formatter={(value, name) =>
-                    skillTooltipFormatter(ratingMode, value, name, skillAxis)
+                    skillTooltipFormatter(ratingMode, value, name, skillAxis, keyCount)
                   }
                 />
                 <Legend

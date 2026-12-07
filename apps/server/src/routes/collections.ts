@@ -274,9 +274,12 @@ export const collectionRoutes = new Elysia({ prefix: "/collections" })
       await db
         .delete(hubAddedCollections)
         .where(eq(hubAddedCollections.hubCollectionId, id));
-      // Re-sync so the managed lazer collection is removed.
+      // Re-sync so the managed lazer collection is removed. Put the row back
+      // if Realm is locked or the write fails — the error must not mean the
+      // collection is already gone.
       const outcome = await syncCollectionsToLazer(db);
       if (!outcome.ok) {
+        await db.insert(hubAddedCollections).values(existing);
         if (outcome.error.code === "locked") set.status = 423;
         else if (
           outcome.error.code === "schema_mismatch" ||

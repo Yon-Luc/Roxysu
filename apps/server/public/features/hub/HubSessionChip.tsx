@@ -14,7 +14,7 @@ export function HubSessionChip() {
   const me = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
     queryFn: () => fetchHubMe(hubUrl, jwt!),
-    enabled: Boolean(jwt),
+    enabled: Boolean(jwt && hubUrl),
     staleTime: 60_000,
   });
 

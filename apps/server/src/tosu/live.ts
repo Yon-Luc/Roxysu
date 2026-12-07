@@ -346,7 +346,10 @@ function onFrame(frame: {
   emit(false);
 }
 
+let socketEpoch = 0;
+
 function stopWs(): void {
+  socketEpoch += 1;
   wsClient?.stop();
   wsClient = null;
 }
@@ -357,15 +360,21 @@ function startWs(): void {
   status = "connecting";
   emit(true);
 
+  const epoch = socketEpoch;
   wsClient = connectTosuWs(settings.host, {
     onOpen: () => {
+      if (epoch !== socketEpoch) return;
       status = "connected";
       void refreshProbeAndMaybeSpawn({ allowSpawn: false }).then(() =>
         emit(true),
       );
     },
     onClose: () => {
-      if (!settings?.enabled) return;
+      // stopTosuAdapter bumps the epoch and sets status to disabled before
+      // the socket close lands. A close from that stop must not spawn tosu.
+      if (epoch !== socketEpoch || status === "disabled" || !settings?.enabled) {
+        return;
+      }
       status = "disconnected";
       void refreshProbeAndMaybeSpawn({ allowSpawn: true }).then(() =>
         emit(true),
@@ -454,6 +463,7 @@ export async function restartTosuAdapter(db: Db): Promise<void> {
 
 export function stopTosuAdapter(): void {
   probeEpoch += 1;
+  status = "disabled";
   stopWs();
   stopProbeLoop();
   if (reworkDebounceTimer) {

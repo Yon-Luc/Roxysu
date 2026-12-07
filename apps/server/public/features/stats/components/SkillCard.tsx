@@ -7,6 +7,7 @@ import type { Dictionary } from "@roxysu/i18n";
 function AxisCell({
   mode,
   axis,
+  keyCount,
   dict,
   label,
   value,
@@ -15,6 +16,7 @@ function AxisCell({
 }: {
   mode: RatingDisplayMode;
   axis: SkillRatingAxis;
+  keyCount: number;
   dict: Dictionary["app"] | undefined;
   label: string;
   value: number;
@@ -31,7 +33,7 @@ function AxisCell({
         }`}
       >
         {hasEstimate
-          ? formatSkillRating({ mode, reworkStar: value, axis })
+          ? formatSkillRating({ mode, reworkStar: value, axis, keyCount })
           : "—"}
       </div>
       <div className="text-[10px] text-faint">
@@ -48,6 +50,7 @@ function AxisCell({
 export function SkillCard({
   mode,
   axis,
+  keyCount,
   band,
   title,
   hint,
@@ -60,6 +63,7 @@ export function SkillCard({
 }: {
   mode: RatingDisplayMode;
   axis: StatsSkillAxis;
+  keyCount: number;
   band: SkillBandKind;
   title: string;
   hint: string;
@@ -119,6 +123,7 @@ export function SkillCard({
               mode,
               reworkStar: value,
               axis: skillRatingAxis(axis),
+              keyCount,
             })
           : "—"}
       </div>
@@ -128,6 +133,7 @@ export function SkillCard({
           <AxisCell
             mode={mode}
             axis="rc"
+            keyCount={keyCount}
             dict={dict}
             label={dict?.stats.axisRice ?? "Rice"}
             value={breakdown.rc}
@@ -137,6 +143,7 @@ export function SkillCard({
           <AxisCell
             mode={mode}
             axis="ln"
+            keyCount={keyCount}
             dict={dict}
             label={dict?.stats.axisLn ?? "LN"}
             value={breakdown.ln}
@@ -146,6 +153,7 @@ export function SkillCard({
           <AxisCell
             mode={mode}
             axis="fln"
+            keyCount={keyCount}
             dict={dict}
             label={dict?.stats.axisFln ?? "FLN"}
             value={breakdown.fln}

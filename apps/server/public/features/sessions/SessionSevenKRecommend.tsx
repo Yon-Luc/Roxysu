@@ -276,6 +276,7 @@ export function SessionSevenKRecommend({
                   mode: ratingMode,
                   reworkStar: skill.peakRc,
                   axis: "rc",
+                  keyCount,
                 })}
                 note={bandMapsNote(skill.peakRc, skill.clearRcMaps ?? 0, requiredMaps, dict?.session.focus.push ?? "Push", dict)}
               />
@@ -290,6 +291,7 @@ export function SessionSevenKRecommend({
                   mode: ratingMode,
                   reworkStar: skill.peakLn,
                   axis: "ln",
+                  keyCount,
                 })}
                 note={bandMapsNote(skill.peakLn, skill.clearLnMaps ?? 0, requiredMaps, dict?.session.focus.push ?? "Push", dict)}
               />
@@ -304,6 +306,7 @@ export function SessionSevenKRecommend({
                   mode: ratingMode,
                   reworkStar: skill.peakFln,
                   axis: "fln",
+                  keyCount,
                 })}
                 note={bandMapsNote(skill.peakFln, skill.clearFlnMaps ?? 0, requiredMaps, dict?.session.focus.push ?? "Push", dict)}
               />
@@ -318,6 +321,7 @@ export function SessionSevenKRecommend({
                   mode: ratingMode,
                   reworkStar: skill.accuracyRc,
                   axis: "rc",
+                  keyCount,
                 })}
                 note={bandMapsNote(
                   skill.accuracyRc,
@@ -338,6 +342,7 @@ export function SessionSevenKRecommend({
                   mode: ratingMode,
                   reworkStar: skill.accuracyLn,
                   axis: "ln",
+                  keyCount,
                 })}
                 note={bandMapsNote(
                   skill.accuracyLn,
@@ -358,6 +363,7 @@ export function SessionSevenKRecommend({
                   mode: ratingMode,
                   reworkStar: skill.accuracyFln,
                   axis: "fln",
+                  keyCount,
                 })}
                 note={bandMapsNote(
                   skill.accuracyFln,

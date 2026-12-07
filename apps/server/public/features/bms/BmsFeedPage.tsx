@@ -20,6 +20,7 @@ export function BmsFeedPage({
   const feed = useQuery({
     queryKey: ["bms-feed", hubUrl, cursor ?? null],
     queryFn: () => fetchBmsFeed(hubUrl, cursor ?? null),
+    enabled: Boolean(hubUrl),
     refetchInterval: cursor ? false : 20_000,
   });
 

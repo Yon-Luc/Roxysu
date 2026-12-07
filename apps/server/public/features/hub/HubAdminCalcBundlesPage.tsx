@@ -31,7 +31,7 @@ export function HubAdminCalcBundlesPage() {
 
   const meQuery = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
-    enabled: !!jwt,
+    enabled: Boolean(hubUrl && jwt),
     queryFn: () => fetchHubMe(hubUrl, jwt!),
     retry: false,
   });
@@ -45,7 +45,7 @@ export function HubAdminCalcBundlesPage() {
 
   const bundlesQuery = useQuery({
     queryKey: ["hub-admin-calc-bundles", hubUrl, jwt],
-    enabled: !!jwt && isAdmin,
+    enabled: Boolean(hubUrl && jwt && isAdmin),
     queryFn: () => fetchHubAdminCalcBundles(hubUrl, jwt!),
   });
 

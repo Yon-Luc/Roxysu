@@ -78,7 +78,9 @@ export function HubLoginButton({
           type="button"
           className={className}
           title={title}
+          disabled={!hubUrl}
           onClick={() => {
+            if (!hubUrl) return;
             setError(null);
             void (async () => {
               try {
@@ -107,8 +109,9 @@ export function HubLoginButton({
         type="button"
         className={className}
         title={title}
-        disabled={waiting || !window.roxysuDesktop?.openExternal}
+        disabled={waiting || !hubUrl || !window.roxysuDesktop?.openExternal}
         onClick={() => {
+          if (!hubUrl) return;
           setError(null);
           const open = window.roxysuDesktop?.openExternal;
           if (!open) {

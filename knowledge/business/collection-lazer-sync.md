@@ -19,7 +19,7 @@ touches:
 3. Abort if lazer exclusive lock held.
 4. Schema version guard before write.
 5. Backup `client.realm` (keep last 5) before the write connection opens, after a probe connection has proven lazer is closed.
-6. Only names starting with `!Roxysu ` (`LAZER_COLLECTION_PREFIX`).
+6. Only names starting with `!Roxysu ` (`LAZER_COLLECTION_PREFIX`). A stored UUID whose Realm row was renamed off that prefix is left untouched; write-back creates a new managed collection instead of renaming the player's row back.
 7. Single `realm.write()` transaction.
 8. Managed collections missing from payload are deleted.
 9. Hub-added collections may use ids `HUB_SYNC_ID_BASE + hubId`.

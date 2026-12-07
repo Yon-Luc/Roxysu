@@ -9,8 +9,15 @@ export type SkillRatingAxis = "overall" | "rc" | "ln" | "fln";
 
 const STORAGE_KEY = "roxysu:rating-display";
 
-/** 7K only — skill estimates are 7K. */
-const SKILL_KEY_COUNT = 7;
+/** Fallback when a caller has no key count. Skill estimates are keymode-scoped. */
+const DEFAULT_SKILL_KEY_COUNT = 7;
+
+function skillKeyCount(raw: number | null | undefined): number {
+  if (raw == null || !Number.isFinite(raw)) return DEFAULT_SKILL_KEY_COUNT;
+  const rounded = Math.round(raw);
+  if (rounded < 1 || rounded > 18) return DEFAULT_SKILL_KEY_COUNT;
+  return rounded;
+}
 
 /** Representative LN ratios so reworkDanLabel picks RC vs LN dan tables. */
 const AXIS_LN_RATIO: Record<SkillRatingAxis, number> = {
@@ -172,20 +179,23 @@ export function formatPrimaryRating(opts: {
 }
 
 /**
- * Format a 7K skill ★ value using the Settings rating display mode.
- * Rework mode maps through the RC or LN dan table based on {@link axis}.
+ * Format a skill ★ value using the Settings rating display mode.
+ * Rework mode maps through the RC or LN dan table for `keyCount`.
  */
 export function formatSkillRating(opts: {
   mode: RatingDisplayMode;
   reworkStar: number | null | undefined;
   axis?: SkillRatingAxis;
+  /** Mania key count the skill was estimated for. Defaults to 7. */
+  keyCount?: number | null;
 }): string {
   const n = opts.reworkStar;
   if (n == null || !Number.isFinite(n) || n <= 0) return "—";
 
   if (opts.mode === "rework") {
     const axis = opts.axis ?? "overall";
-    return reworkDanLabel(n, AXIS_LN_RATIO[axis], SKILL_KEY_COUNT);
+    const keyCount = skillKeyCount(opts.keyCount);
+    return reworkDanLabel(n, AXIS_LN_RATIO[axis], keyCount);
   }
 
   // One decimal matches prior skill UI.

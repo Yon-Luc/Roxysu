@@ -102,6 +102,7 @@ function ShapeRow({
               mode: ratingMode,
               reworkStar: stat.level,
               axis: skillRatingAxis(axis),
+              keyCount,
             })}
           </span>
           <span className="w-24 shrink-0 text-right text-xs tabular-nums text-muted">

@@ -227,12 +227,29 @@ describe("tryRepairSessionDelta fallback", () => {
     expect(await shape(db)).toEqual(await shape(rebuilt));
   });
 
-  test("returns no-op when the listed scores are out of scope", async () => {
+  test("returns null when a listed score left scope so the caller rebuilds", async () => {
+    const db = freshDb();
+    seed(db, [
+      { id: "a", at: NOW - 3 * HOUR },
+      { id: "b", at: NOW - 3 * HOUR + 5 * MIN },
+    ]);
+    await runSessionEngine(db);
+    await db.update(scores).set({ deletePending: true }).where(eq(scores.id, "a"));
+    expect(await tryRepairSessionDelta(db, ["a"])).toBeNull();
+
+    await runSessionEngine(db, { scoreIds: ["a"] });
+    const [session] = await db.select().from(sessions);
+    expect(session?.scoreCount).toBe(1);
+    const metrics = await db.select().from(scoreMetrics);
+    expect(metrics.find((m) => m.scoreId === "a")?.sessionId ?? null).toBeNull();
+    expect(metrics.find((m) => m.scoreId === "b")?.sessionId).toBe(session?.id);
+  });
+
+  test("returns no-op when the listed ids were never scores", async () => {
     const db = freshDb();
     seed(db, [{ id: "a", at: NOW - 3 * HOUR }]);
     await runSessionEngine(db);
-    await db.update(scores).set({ deletePending: true }).where(eq(scores.id, "a"));
-    const result = await tryRepairSessionDelta(db, ["a"]);
+    const result = await tryRepairSessionDelta(db, ["missing"]);
     expect(result).toEqual({ started: [], finished: [] });
   });
 });

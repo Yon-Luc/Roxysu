@@ -1603,7 +1603,10 @@ function watchOverlayHostSetting(paths) {
           overlayAppliedRestartAt = decision.restartAt ?? null;
         },
       });
-      if (decision.action === "stop") {
+      if (decision.action === "stop" && decision.reason !== "poll-failures") {
+        // A poll outage must not drop a parked exited child. Clearing it
+        // makes the next good poll look like a first launch and respawns a
+        // host that was parked for exit 78 or a crash loop.
         overlayChild = null;
         overlayAppliedUrlArg = null;
         overlayAppliedOutput = null;

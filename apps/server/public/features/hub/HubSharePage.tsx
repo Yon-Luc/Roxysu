@@ -136,7 +136,7 @@ export function HubSharePage() {
 
   const meQuery = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
-    enabled: !!jwt,
+    enabled: Boolean(hubUrl && jwt),
     queryFn: () => fetchHubMe(hubUrl, jwt!),
     retry: false,
   });

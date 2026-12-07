@@ -30,11 +30,12 @@ export function BmsPlayerPage({
   const me = useQuery({
     queryKey: ["hub-me", hubUrl, token],
     queryFn: () => fetchHubMe(hubUrl, token!),
-    enabled: !!token,
+    enabled: Boolean(hubUrl && token),
   });
   const profile = useQuery({
     queryKey: ["bms-public-profile", hubUrl, username, token],
     queryFn: () => fetchPublicBmsProfile(hubUrl, username, token),
+    enabled: Boolean(hubUrl),
   });
   const selected = variant ?? profile.data?.variants[0]?.variantId ?? "standard";
   const scores = useQuery({

@@ -39,7 +39,7 @@ describe("runMasteryEngine with failed plays", () => {
       beatmapId: "map-m",
       playedAt: 2_000,
       accuracy: 1,
-      pp: null,
+      pp: 900,
       rank: -1,
     });
 

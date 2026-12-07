@@ -158,3 +158,21 @@ describe("runRetryEngine with failed plays", () => {
     expect(await pbIds()).toEqual([]);
   });
 });
+
+describe("runRetryEngine scoped retry index", () => {
+  test("rewrites the neighboring beatmap when a score is inserted between its plays", async () => {
+    seedBeatmap(db, "map-a");
+    seedBeatmap(db, "map-b");
+    seedScore(db, { id: "a1", beatmapId: "map-a", playedAt: 1_000 });
+    seedScore(db, { id: "a2", beatmapId: "map-a", playedAt: 3_000 });
+    await runRetryEngine(db);
+    const before = await db.select().from(scoreMetrics);
+    expect(before.find((m) => m.scoreId === "a2")?.retryIndex).toBe(1);
+
+    seedScore(db, { id: "b1", beatmapId: "map-b", playedAt: 2_000 });
+    await runRetryEngine(db, { beatmapIds: ["map-b"] });
+    const after = await db.select().from(scoreMetrics);
+    expect(after.find((m) => m.scoreId === "a2")?.retryIndex).toBe(0);
+    expect(after.find((m) => m.scoreId === "b1")?.retryIndex).toBe(0);
+  });
+});

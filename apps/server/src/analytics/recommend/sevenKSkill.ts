@@ -762,6 +762,7 @@ export function loadSevenKPlays(
       LEFT JOIN beatmap_dan_ratings dr
         ON dr.beatmap_id = b.id AND dr.algorithm = ?
       WHERE s.delete_pending = 0
+        AND s.rank != -1
         ${user.sql}
         ${mode.sql}
         AND b.hidden = 0

@@ -212,11 +212,15 @@ function computeOneComboSync(
 function variantRowFor(
   db: Db,
   combo: DanVariantCombo,
-): { beatmapHash: string | null; estDiff: string | null } | null {
+): {
+  beatmapHash: string | null;
+  estDiff: string | null;
+  error: string | null;
+} | null {
   return (db.$client
     .query(
       `
-      SELECT beatmap_hash AS beatmapHash, est_diff AS estDiff
+      SELECT beatmap_hash AS beatmapHash, est_diff AS estDiff, error AS error
       FROM beatmap_dan_rating_variants
       WHERE beatmap_id = ? AND algorithm = ?
         AND rate = ? AND ln_only = ?
@@ -230,6 +234,7 @@ function variantRowFor(
     ) as {
     beatmapHash: string | null;
     estDiff: string | null;
+    error: string | null;
   } | null);
 }
 
@@ -283,13 +288,16 @@ function planDanVariantBackfill(
     if (!beatmap) continue;
 
     const existing = variantRowFor(db, combo);
-    if (
-      existing &&
-      (existing.beatmapHash === null ||
-        existing.beatmapHash === beatmap.hash)
-    ) {
-      continue;
-    }
+    // A failed row (error set, est_diff null) must be retried. Skipping every
+    // existing hash match left a boot that could not read lazer files stuck
+    // until the beatmap hash changed.
+    const fresh =
+      existing != null &&
+      existing.error == null &&
+      existing.estDiff != null &&
+      existing.beatmapHash != null &&
+      existing.beatmapHash === beatmap.hash;
+    if (fresh) continue;
 
     planned.push({ combo, beatmap });
   }

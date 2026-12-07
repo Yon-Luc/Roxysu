@@ -67,6 +67,21 @@ export function taikoHudJudgments<T extends object>(
  * Judgment rows that feed the live HUD (combo, accuracy, counters). Only
  * taiko filters; other rulesets count every row.
  */
+/**
+ * Standard combo only moves on circle and slider-head judgments. A tick,
+ * tail, or spinner miss must not zero the combo chip.
+ */
+export function stdComboAfter(
+  combo: number,
+  j: { result: string; kind?: string; accuracyMax?: number },
+): number {
+  const kind = j.kind;
+  if (kind === "tick" || kind === "tail") return combo;
+  if (j.result === "miss" && j.accuracyMax === 0) return combo;
+  if (j.result === "miss") return 0;
+  return combo + 1;
+}
+
 export function hudJudgments<T extends object>(
   ruleset: string | null | undefined,
   judgments: readonly T[],

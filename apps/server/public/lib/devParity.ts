@@ -66,7 +66,7 @@ export function useDevParityVisible(): boolean {
   const me = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
     queryFn: () => fetchHubMe(hubUrl, jwt!),
-    enabled: Boolean(jwt),
+    enabled: Boolean(hubUrl && jwt),
     staleTime: 60_000,
   });
   const hubNoy = me.data?.username?.trim().toLowerCase() === "noy";

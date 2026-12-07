@@ -12,10 +12,12 @@ export function BmsStatsPage() {
   const stats = useQuery({
     queryKey: ["bms-stats", hubUrl],
     queryFn: () => fetchBmsStats(hubUrl),
+    enabled: Boolean(hubUrl),
   });
   const series = useQuery({
     queryKey: ["bms-timeseries", hubUrl],
     queryFn: () => fetchBmsTimeseries(hubUrl),
+    enabled: Boolean(hubUrl),
   });
   const points = series.data?.series ?? [];
   const max = Math.max(1, ...points.map((point) => point.plays));

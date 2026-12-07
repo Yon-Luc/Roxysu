@@ -26,6 +26,54 @@ export type RetryEngineOptions = {
 
 const CURVE_CHUNK = 500;
 
+function playedMs(value: Date | number): number {
+  return value instanceof Date ? value.getTime() : value;
+}
+
+/**
+ * Scoped retry writes must also cover beatmaps whose consecutive run was
+ * split or joined by a changed score. Inserting map B between A1 and A2
+ * changes A2's retry index even though A was not in the delta.
+ */
+async function retryWriteBeatmaps(
+  db: Db,
+  rows: Array<{ beatmapId: string | null; playedAt: Date | number }>,
+  scopeSet: Set<string>,
+  scopeIds: string[],
+): Promise<Set<string>> {
+  const write = new Set(scopeSet);
+  const add = (id: string | null) => {
+    if (id) write.add(id);
+  };
+  for (let i = 0; i < rows.length; i++) {
+    const id = rows[i]!.beatmapId;
+    if (!id || !scopeSet.has(id)) continue;
+    if (i > 0) add(rows[i - 1]!.beatmapId);
+    if (i + 1 < rows.length) add(rows[i + 1]!.beatmapId);
+  }
+
+  const deleted = await db
+    .select({ playedAt: scores.playedAt })
+    .from(scores)
+    .where(
+      and(inArray(scores.beatmapId, scopeIds), eq(scores.deletePending, true)),
+    );
+  const times = rows.map((row) => playedMs(row.playedAt));
+  for (const row of deleted) {
+    const t = playedMs(row.playedAt);
+    let lo = 0;
+    let hi = times.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid]! < t) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > 0) add(rows[lo - 1]!.beatmapId);
+    if (lo < rows.length) add(rows[lo]!.beatmapId);
+  }
+  return write;
+}
+
 async function loadCurves(
   db: Db,
   beatmapIds: string[] | undefined,
@@ -79,25 +127,32 @@ export async function runRetryEngine(
     )
     .orderBy(asc(scores.playedAt), asc(scores.id));
 
-  const existing = scoped
+  const writeBeatmaps = scopeSet
+    ? await retryWriteBeatmaps(db, rows, scopeSet, scopeIds!)
+    : null;
+
+  const existing = writeBeatmaps
     ? await db
         .select({
           scoreId: scoreMetrics.scoreId,
           sessionId: scoreMetrics.sessionId,
+          isPb: scoreMetrics.isPb,
         })
         .from(scoreMetrics)
         .innerJoin(scores, eq(scores.id, scoreMetrics.scoreId))
-        .where(inArray(scores.beatmapId, scopeIds!))
+        .where(inArray(scores.beatmapId, [...writeBeatmaps]))
     : await db
         .select({
           scoreId: scoreMetrics.scoreId,
           sessionId: scoreMetrics.sessionId,
+          isPb: scoreMetrics.isPb,
         })
         .from(scoreMetrics);
 
   const sessionByScore = new Map(
     existing.map((e) => [e.scoreId, e.sessionId] as const),
   );
+  const storedPb = new Map(existing.map((e) => [e.scoreId, e.isPb] as const));
 
   const metrics: Array<{
     scoreId: string;
@@ -159,9 +214,18 @@ export async function runRetryEngine(
     if (pbIds.has(m.scoreId)) m.isPb = true;
   }
 
-  const toWrite = scopeSet
-    ? metrics.filter((m) => m.beatmapId != null && scopeSet.has(m.beatmapId))
+  const toWrite = writeBeatmaps
+    ? metrics.filter((m) => m.beatmapId != null && writeBeatmaps.has(m.beatmapId))
     : metrics;
+  // Neighbor beatmaps are rewritten only so retry_index stays consecutive.
+  // Their PB was ranked without a loaded curve, so keep the stored flag.
+  if (scopeSet && writeBeatmaps) {
+    for (const metric of toWrite) {
+      if (metric.beatmapId != null && !scopeSet.has(metric.beatmapId)) {
+        metric.isPb = storedPb.get(metric.scoreId) ?? false;
+      }
+    }
+  }
 
   const batches: Array<
     Array<{

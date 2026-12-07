@@ -117,7 +117,7 @@ export async function runMasteryEngine(
     if (graded && (agg.bestAccuracy == null || row.accuracy > agg.bestAccuracy)) {
       agg.bestAccuracy = row.accuracy;
     }
-    if (pp != null && (agg.bestPp == null || pp > agg.bestPp)) {
+    if (graded && pp != null && (agg.bestPp == null || pp > agg.bestPp)) {
       agg.bestPp = pp;
     }
     if (graded && (agg.bestScore == null || row.totalScore > agg.bestScore)) {

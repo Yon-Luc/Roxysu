@@ -134,7 +134,7 @@ export function runCollectionSync(
             "BeatmapCollection",
             realmUuid(col.lazerCollectionId),
           );
-          if (existing) {
+          if (existing && isManagedCollectionName(existing.Name)) {
             existing.Name = lazerName;
             replaceMd5List(existing.BeatmapMD5Hashes, hashes);
             existing.LastModified = syncedAt;

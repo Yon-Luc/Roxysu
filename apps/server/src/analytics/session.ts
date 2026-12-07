@@ -11,11 +11,15 @@ import { publish } from "../shared/events";
 import { REWORK_ALGORITHM } from "../map-analysis/reworkEstimator";
 import {
   resolveScoresGamemode,
+  resolveScoresGamemodeSync,
   scoresGamemodeCondition,
+  scoresGamemodeSqlLiteral,
 } from "./scoreGamemode";
 import {
   resolveScoresUsernames,
+  resolveScoresUsernamesSync,
   scoresUsernameCondition,
+  scoresUsernameSqlLiteral,
 } from "./scoreUsername";
 
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -259,6 +263,7 @@ function reconcileBuckets(
   const finished: number[] = [];
   const candidateById = new Map(candidates.map((s) => [s.id, s]));
   const claimedSessionIds = new Set<number>();
+  const keptBySession = new Map<number, Set<string>>();
   const now = Date.now();
 
   const assignName = (sessionId: number): string => {
@@ -346,7 +351,28 @@ function reconcileBuckets(
           )
           .run();
       }
+      keptBySession.set(sessionId!, new Set(bucket.scoreIds));
     });
+
+    // A reused session keeps scores that left the bucket (soft-deleted, or
+    // moved only after the re-point above). Detach those so the header count
+    // and the score list describe the same plays.
+    for (const [sessionId, kept] of keptBySession) {
+      const attached = tx
+        .select({ scoreId: scoreMetrics.scoreId })
+        .from(scoreMetrics)
+        .where(eq(scoreMetrics.sessionId, sessionId))
+        .all();
+      const stale = attached
+        .filter((row) => !kept.has(row.scoreId))
+        .map((row) => row.scoreId);
+      for (const ids of chunked(stale)) {
+        tx.update(scoreMetrics)
+          .set({ sessionId: null })
+          .where(inArray(scoreMetrics.scoreId, ids))
+          .run();
+      }
+    }
 
     // Delete only after every score was re-pointed; metrics rows of scores
     // outside the scope may still reference an orphan (foreign key).
@@ -401,14 +427,31 @@ export async function tryRepairSessionDelta(
     rulesetShortName: scores.rulesetShortName,
   };
 
+  const requested = [...new Set(scoreIds)];
   const deltaRows: ScopedScoreRow[] = [];
-  for (const ids of chunked([...new Set(scoreIds)])) {
+  for (const ids of chunked(requested)) {
     deltaRows.push(
       ...(await db
         .select(scoreColumns)
         .from(scores)
         .where(and(inArray(scores.id, ids), scope))),
     );
+  }
+  const found = new Set(deltaRows.map((row) => row.id));
+  const missing = requested.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    // A listed score that still exists but left scope (soft-deleted, hidden
+    // user) may still be attached to a session. The delta window never sees
+    // it, so a no-op would leave the play on the session. Unknown ids that
+    // were never scores do not.
+    for (const ids of chunked(missing)) {
+      const row = await db
+        .select({ id: scores.id })
+        .from(scores)
+        .where(inArray(scores.id, ids))
+        .limit(1);
+      if (row.length > 0) return null;
+    }
   }
   if (deltaRows.length === 0) return { started: [], finished: [] };
   deltaRows.sort(compareScoreRows);
@@ -680,13 +723,25 @@ export async function listSessionsOnUtcDay(
  * update per mismatch.
  */
 export function healSessionScoreCounts(db: Db): number {
+  const user = scoresUsernameSqlLiteral(
+    resolveScoresUsernamesSync(db),
+    "s.user_username",
+  );
+  const mode = scoresGamemodeSqlLiteral(
+    resolveScoresGamemodeSync(db),
+    "s.ruleset_short_name",
+  );
   const grouped = db.$client
     .query(
       `
-      SELECT session_id AS sessionId, COUNT(*) AS n
-      FROM score_metrics
-      WHERE session_id IS NOT NULL
-      GROUP BY session_id
+      SELECT sm.session_id AS sessionId, COUNT(*) AS n
+      FROM score_metrics sm
+      JOIN scores s ON s.id = sm.score_id
+      WHERE sm.session_id IS NOT NULL
+        AND s.delete_pending = 0
+        ${user}
+        ${mode}
+      GROUP BY sm.session_id
     `,
     )
     .all() as Array<{ sessionId: number; n: number }>;

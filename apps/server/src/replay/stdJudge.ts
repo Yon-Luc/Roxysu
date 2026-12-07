@@ -311,19 +311,23 @@ export function simulateStdJudgments(args: {
       ...stdAccuracySlice(sliceKind, j.result, classic),
     };
     judgments.push(full);
-    counts[full.result] += 1;
-    if (full.result === "miss") combo = 0;
-    else {
+    // Slider ticks, tails, and spinners do not break combo and are not
+    // circle misses. Only a circle or slider-head miss resets combo.
+    const comboNote = sliceKind === "head";
+    if (comboNote) counts[full.result] += 1;
+    if (full.result === "miss") {
+      if (comboNote) combo = 0;
+    } else if (comboNote) {
       combo += 1;
       if (combo > maxCombo) maxCombo = combo;
     }
   }
 
   let prevButtons = 0;
-  const clickEdges: Array<{ tMs: number; x: number; y: number }> = [];
+  const clickEdges: Array<{ tMs: number; x: number; y: number; used: boolean }> = [];
   for (const f of frames) {
     if (isClickEdge(prevButtons, f.buttons)) {
-      clickEdges.push({ tMs: f.tMs, x: f.x, y: f.y });
+      clickEdges.push({ tMs: f.tMs, x: f.x, y: f.y, used: false });
     }
     prevButtons = f.buttons;
   }
@@ -377,17 +381,18 @@ export function simulateStdJudgments(args: {
       clickIdx += 1;
     }
 
-    let best: { tMs: number; x: number; y: number; err: number } | null =
+    let best: { tMs: number; x: number; y: number; err: number; index: number } | null =
       null;
     for (let c = clickIdx; c < clickEdges.length; c += 1) {
       const click = clickEdges[c]!;
       if (click.tMs > hitTime + w.miss) break;
+      if (click.used) continue;
       const err = click.tMs - hitTime;
       if (
         dist(click.x, click.y, hx, hy) <= radius * 1.05 &&
         (best == null || Math.abs(err) < Math.abs(best.err))
       ) {
-        best = { ...click, err };
+        best = { ...click, err, index: c };
       }
     }
 
@@ -402,6 +407,7 @@ export function simulateStdJudgments(args: {
           kind: "head",
         });
       } else {
+        clickEdges[best.index]!.used = true;
         const result = judgementResult(best.err, w);
         push({
           noteIndex: i,
@@ -427,6 +433,7 @@ export function simulateStdJudgments(args: {
       });
       continue;
     }
+    clickEdges[best.index]!.used = true;
     const headResult = judgementResult(best.err, w);
     push({
       noteIndex: i,

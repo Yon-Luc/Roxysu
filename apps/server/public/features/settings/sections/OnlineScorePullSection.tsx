@@ -300,7 +300,7 @@ export function OnlineScorePullSection() {
   const me = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
     queryFn: () => fetchHubMe(hubUrl, jwt!),
-    enabled: Boolean(jwt),
+    enabled: Boolean(hubUrl && jwt),
   });
 
   const previewMut = useMutation({

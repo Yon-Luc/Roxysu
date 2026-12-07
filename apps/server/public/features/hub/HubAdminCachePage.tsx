@@ -95,7 +95,7 @@ export function HubAdminCachePage() {
 
   const meQuery = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
-    enabled: !!jwt,
+    enabled: Boolean(hubUrl && jwt),
     queryFn: () => fetchHubMe(hubUrl, jwt!),
     retry: false,
   });
@@ -104,7 +104,7 @@ export function HubAdminCachePage() {
 
   const listQuery = useQuery({
     queryKey: ["hub-admin-cache", hubUrl, jwt],
-    enabled: !!jwt && isAdmin,
+    enabled: Boolean(hubUrl && jwt && isAdmin),
     queryFn: () => fetchHubAdminCache(hubUrl, jwt!),
   });
 

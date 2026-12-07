@@ -27,6 +27,7 @@ import {
   emptyReplayAccuracy,
   hudJudgments,
   replayAccuracy,
+  stdComboAfter,
   taikoPlayfieldJudgments,
 } from "./replayAccuracy";
 import type { ScoreReplay } from "./api";
@@ -881,8 +882,7 @@ export function computeHud(
   for (const j of hudRowsFor(judgments, ruleset)) {
     if (j.tMs > tMs) break;
     last = j.result;
-    if (j.result === "miss") combo = 0;
-    else combo += 1;
+    combo = stdComboAfter(combo, j);
     addReplayAccuracy(acc, j, weight);
   }
   return {

@@ -40,6 +40,7 @@ export function BmsComparePage({
   const catalogue = useQuery({
     queryKey: ["bms-public-catalogue", hubUrl],
     queryFn: () => fetchPublicBmsCatalogue(hubUrl),
+    enabled: Boolean(hubUrl),
   });
   const compared = useQuery({
     queryKey: ["bms-compare", hubUrl, playerA, playerB, search, token],
@@ -55,7 +56,11 @@ export function BmsComparePage({
         },
         token,
       ),
-    enabled: !!playerA && !!playerB && playerA.toLowerCase() !== playerB.toLowerCase(),
+    enabled:
+      Boolean(hubUrl) &&
+      !!playerA &&
+      !!playerB &&
+      playerA.toLowerCase() !== playerB.toLowerCase(),
   });
 
   function open(next: { playerA: string; playerB: string; variant: string; tableId?: string; achievement?: string }) {

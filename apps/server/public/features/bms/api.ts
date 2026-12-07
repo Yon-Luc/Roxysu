@@ -85,7 +85,7 @@ export type PublicBmsProfile = {
   variants: BmsVariantCount[];
 };
 
-export function fetchPublicBmsProfile(hubUrl: string, username: string, token: string | null) {
+export function fetchPublicBmsProfile(hubUrl: string | null, username: string, token: string | null) {
   return hubFetch<PublicBmsProfile>(
     hubUrl,
     `/api/bms/profiles/${encodeURIComponent(username)}`,
@@ -94,7 +94,7 @@ export function fetchPublicBmsProfile(hubUrl: string, username: string, token: s
 }
 
 export function fetchPublicBmsScores(
-  hubUrl: string,
+  hubUrl: string | null,
   username: string,
   variant: string | null,
   token: string | null,
@@ -111,7 +111,7 @@ export function fetchPublicBmsScores(
 }
 
 export function fetchPublicBmsSessions(
-  hubUrl: string,
+  hubUrl: string | null,
   username: string,
   variant: string | null,
   token: string | null,
@@ -125,7 +125,7 @@ export function fetchPublicBmsSessions(
 }
 
 export function fetchPublicBmsTables(
-  hubUrl: string,
+  hubUrl: string | null,
   username: string,
   tableId: string,
   variant: string,
@@ -140,13 +140,13 @@ export function fetchPublicBmsTables(
   );
 }
 
-export function fetchPublicBmsCatalogue(hubUrl: string) {
+export function fetchPublicBmsCatalogue(hubUrl: string | null) {
   return hubFetch<{
     tables: Array<{ id: string; name: string; symbol: string; latestVersionId: string | null }>;
   }>(hubUrl, "/api/bms/tables");
 }
 
-export function fetchPublicBmsActivity(hubUrl: string, username: string, token: string | null) {
+export function fetchPublicBmsActivity(hubUrl: string | null, username: string, token: string | null) {
   return hubFetch<{ days: BmsDayPoint[] }>(
     hubUrl,
     `/api/bms/profiles/${encodeURIComponent(username)}/activity`,
@@ -154,12 +154,12 @@ export function fetchPublicBmsActivity(hubUrl: string, username: string, token: 
   );
 }
 
-export function fetchBmsChart(hubUrl: string, chartId: string) {
+export function fetchBmsChart(hubUrl: string | null, chartId: string) {
   return hubFetch<BmsChartInfo>(hubUrl, `/api/bms/charts/${encodeURIComponent(chartId)}`);
 }
 
 export function fetchBmsLeaderboard(
-  hubUrl: string,
+  hubUrl: string | null,
   chartId: string,
   search: {
     variant: string;
@@ -201,7 +201,7 @@ export type BmsCompareResult = {
 };
 
 export function fetchBmsCompare(
-  hubUrl: string,
+  hubUrl: string | null,
   playerA: string,
   playerB: string,
   search: { variant: string; tableId?: string; achievement?: string },
@@ -217,23 +217,23 @@ export function fetchBmsCompare(
   );
 }
 
-export function fetchBmsFeed(hubUrl: string, cursor: string | null) {
+export function fetchBmsFeed(hubUrl: string | null, cursor: string | null) {
   const q = cursor ? `?cursor=${encodeURIComponent(cursor)}&limit=20` : "?limit=20";
   return hubFetch<{ scores: BmsFeedScore[]; nextCursor: string | null }>(hubUrl, `/api/bms/feed${q}`);
 }
 
-export function fetchBmsStats(hubUrl: string) {
+export function fetchBmsStats(hubUrl: string | null) {
   return hubFetch<BmsGlobalStats>(hubUrl, "/api/bms/stats");
 }
 
-export function fetchBmsTimeseries(hubUrl: string) {
+export function fetchBmsTimeseries(hubUrl: string | null) {
   return hubFetch<{ definition: string; series: BmsDayPoint[] }>(
     hubUrl,
     "/api/bms/stats/timeseries?interval=day",
   );
 }
 
-export function patchBmsPrivacy(hubUrl: string, token: string, profilePublic: boolean) {
+export function patchBmsPrivacy(hubUrl: string | null, token: string, profilePublic: boolean) {
   return hubFetch<{ profilePublic: boolean }>(hubUrl, "/api/me/bms/preferences", {
     method: "PATCH",
     token,

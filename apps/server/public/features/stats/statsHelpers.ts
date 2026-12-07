@@ -199,6 +199,7 @@ export function skillTooltipFormatter(
   value: unknown,
   name: unknown,
   axis: StatsSkillAxis,
+  keyCount?: number | null,
 ): [string, string] {
   const label = String(name ?? "");
   if (value == null || value === "") return ["—", label];
@@ -208,6 +209,7 @@ export function skillTooltipFormatter(
       mode,
       reworkStar: n,
       axis: skillRatingAxis(axis),
+      keyCount,
     }),
     label,
   ];

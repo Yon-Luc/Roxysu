@@ -227,6 +227,39 @@ describe("simulateStdJudgments", () => {
     expect(summary.counts.miss).toBe(0);
   });
 
+  test("one click does not hit every circle in the window", () => {
+    const { judgments } = simulateStdJudgments({
+      hitObjects: [
+        {
+          type: "circle",
+          x: 100,
+          y: 100,
+          timeMs: 1000,
+          stackX: 100,
+          stackY: 100,
+        },
+        {
+          type: "circle",
+          x: 100,
+          y: 100,
+          timeMs: 1100,
+          stackX: 100,
+          stackY: 100,
+        },
+      ],
+      frames: [
+        { tMs: 0, x: 100, y: 100, buttons: 0 },
+        { tMs: 1000, x: 100, y: 100, buttons: 1 },
+        { tMs: 1010, x: 100, y: 100, buttons: 0 },
+      ],
+      circleSize: 4,
+      overallDifficulty: 0,
+      mods: parseScoreMods("[]"),
+    });
+    expect(judgments[0]!.result).not.toBe("miss");
+    expect(judgments[1]!.result).toBe("miss");
+  });
+
   test("scores ticks and tail on a held slider, spinner hold resolves", () => {
     const frames = [
       { tMs: 0, x: 100, y: 100, buttons: 0 },

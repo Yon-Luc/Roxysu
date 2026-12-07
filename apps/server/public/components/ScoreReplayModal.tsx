@@ -43,6 +43,7 @@ import {
   emptyReplayAccuracy,
   hudJudgments,
   replayAccuracy,
+  stdComboAfter,
   taikoPlayfieldJudgments,
 } from "../lib/replayAccuracy";
 import {
@@ -1103,8 +1104,7 @@ export function ScoreReplayModal({
         const j = judgments[index]!;
         if (j.tMs > t) break;
         last = j.result;
-        if (j.result === "miss") combo = 0;
-        else combo += 1;
+        combo = stdComboAfter(combo, j);
         addReplayAccuracy(acc, j, weight);
         judged += 1;
         counts[j.result] += 1;

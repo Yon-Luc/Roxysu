@@ -31,6 +31,7 @@ export function BmsChartPage({
   const chart = useQuery({
     queryKey: ["bms-chart", hubUrl, chartId],
     queryFn: () => fetchBmsChart(hubUrl, chartId),
+    enabled: Boolean(hubUrl),
   });
   const variant = search.variant ?? "";
   const board = useQuery({

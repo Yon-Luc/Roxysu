@@ -1,5 +1,5 @@
 ---
-last_verified: 2026-11
+last_verified: 2026-12
 confidence: verified
 touches:
   - apps/desktop/main.js
@@ -45,7 +45,7 @@ Distribute Roxysu as a desktop app without changing the local-mirror-centric arc
 
 ## Business rules
 
-1. The desktop shell uses the newest Electron major nixpkgs still allows (`meta.knownVulnerabilities` empty). Electron 42 is end-of-life and Nix refuses to evaluate it. Windows installers bundle the same major from `apps/desktop` `electron` via electron-builder. Child processes use a Node runtime, not Electron's Node: Windows uses `resources/node`, Nix prebuilt uses nixpkgs Node 22 via `ROXYSU_NODE_BIN`, Nix from-source uses nixpkgs Node 24 via `ROXYSU_NODE_BIN`.
+1. The desktop shell uses the newest Electron major nixpkgs still allows (`meta.knownVulnerabilities` empty, and the attribute evaluates). Removed majors stay as `throw` aliases (`electron_42 has been removed`, added 2026-11-25); the probe uses `builtins.tryEval` so a removed major does not abort flake evaluation. Windows installers bundle the same major from `apps/desktop` `electron` via electron-builder (45.4.1, matching nixpkgs `electron_45`). Child processes use a Node runtime, not Electron's Node: Windows uses `resources/node`, Nix prebuilt uses nixpkgs Node 22 via `ROXYSU_NODE_BIN`, Nix from-source uses nixpkgs Node 24 via `ROXYSU_NODE_BIN`.
    **Status:** verified
 
 ## Dependencies

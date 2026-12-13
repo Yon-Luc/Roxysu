@@ -3,23 +3,23 @@
     "linux-resources": {
       "flake": false,
       "locked": {
-        "lastModified": 1793723557,
-        "narHash": "sha256-iARR/43CHO/X1ISgblD987n2QeLrZCIAU7cTcAD0UKQ=",
+        "lastModified": 1797155709,
+        "narHash": "sha256-8E9qREzlqBnPrOxbiUtYRnJgLhgv1xVzQs0/nLrvRF4=",
         "type": "tarball",
-        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.23/Roxysu-0.1.23-linux-x64-resources.tar.gz"
+        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.24/Roxysu-0.1.24-linux-x64-resources.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.23/Roxysu-0.1.23-linux-x64-resources.tar.gz"
+        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.24/Roxysu-0.1.24-linux-x64-resources.tar.gz"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1793540411,
-        "narHash": "sha256-fiPJ88izTVucjeo2EQ3jk4aWmLg03I1D4vxnX2QjEgE=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {

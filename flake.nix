@@ -8,7 +8,7 @@
     # Versioned URL (not releases/latest) so Nix's tarball cache cannot keep an
     # older payload. publish.sh rewrites this after CI uploads the tarball.
     linux-resources = {
-      url = "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.23/Roxysu-0.1.23-linux-x64-resources.tar.gz";
+      url = "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.24/Roxysu-0.1.24-linux-x64-resources.tar.gz";
       flake = false;
     };
   };
@@ -60,14 +60,21 @@
     # `libexec/electron/electron` binary often SIGILL's without the wrapper.
     # nixpkgs sets meta.knownVulnerabilities ("Electron version … is EOL")
     # once a major leaves the support window, then refuses to evaluate it.
-    # Take the newest major that is still allowed. Keep apps/desktop's
+    # Removed majors stay as `throw` aliases (`electron_42 has been removed`).
+    # `builtins.hasAttr` is still true for those, and reading `.meta` aborts
+    # the whole flake — `tryEval` skips them. `hasAttr` has to run first:
+    # `tryEval` does not catch a missing attribute, and `or []` would treat
+    # a missing major as vulnerability-free. Take the newest major that still
+    # evaluates with an empty vulnerability list. Keep apps/desktop's
     # `electron` dependency on that same major so Windows installers match.
     electron = let
       names = map (n: "electron_${toString n}") (pkgs.lib.range 42 60);
       present = builtins.filter (name: builtins.hasAttr name pkgs) names;
-      allowed = builtins.filter (
-        name: (pkgs.${name}.meta.knownVulnerabilities or []) == []
-      ) present;
+      isAllowed = name: let
+        result = builtins.tryEval (pkgs.${name}.meta.knownVulnerabilities or []);
+      in
+        result.success && result.value == [];
+      allowed = builtins.filter isAllowed present;
     in
       if allowed != []
       then pkgs.${pkgs.lib.last allowed}
@@ -75,7 +82,7 @@
 
     # After changing bun.lock, rebuild once, then paste the printed sha256 here:
     #   nix build .#roxysu-from-source
-    bunDepsHash = "sha256-LGEGjNVMjpUkjFzaJa9Uyv81CaRtmlMc9sFJy0CgbmY=";
+    bunDepsHash = "sha256-ZjIRTZ6wv4lsoJicmI47+r6wWHhC871un6M2fT2TjXY=";
 
     resourcesRoot =
       if builtins.pathExists (linux-resources + "/roxysu")

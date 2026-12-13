@@ -2,7 +2,7 @@
 import type { Db } from "@roxysu/db/types";
 import { skillForAxis, weakestAxis } from "./sevenKSkill";
 import { calculateMapMatch } from "./mapMatch";
-import type { CandidateRow } from "./candidates";
+import type { CandidateOverlay, CandidateRow } from "./candidates";
 import { axesForFilter, pickCandidatesInRange } from "./pick";
 import { axisLabel } from "./axis";
 import {
@@ -82,7 +82,7 @@ export function recommendPush(
   db: Db,
   skill: SevenKSkillProfile,
   count: number,
-  overlay: { sql: string | null; params: unknown[] },
+  overlay: CandidateOverlay,
   excludeIds: string[],
   axisFilter: MapAxis | null = null,
   keyCount: number,
@@ -100,6 +100,7 @@ export function recommendPush(
       axis,
       overlaySql: overlay.sql,
       overlayParams: overlay.params,
+      overlayRelations: overlay.relations,
       excludeIds,
       pool: perAxis * 3,
       keyCount,
@@ -141,7 +142,7 @@ export function recommendAccuracy(
   db: Db,
   skill: SevenKSkillProfile,
   count: number,
-  overlay: { sql: string | null; params: unknown[] },
+  overlay: CandidateOverlay,
   excludeIds: string[],
   axisFilter: MapAxis | null = null,
   keyCount: number,
@@ -160,6 +161,7 @@ export function recommendAccuracy(
       axis,
       overlaySql: overlay.sql,
       overlayParams: overlay.params,
+      overlayRelations: overlay.relations,
       excludeIds,
       pool: perAxis * 3,
       keyCount,
@@ -231,7 +233,7 @@ export function recommendConsistency(
   db: Db,
   skill: SevenKSkillProfile,
   count: number,
-  overlay: { sql: string | null; params: unknown[] },
+  overlay: CandidateOverlay,
   excludeIds: string[],
   axisFilter: MapAxis | null = null,
   keyCount: number,
@@ -250,6 +252,7 @@ export function recommendConsistency(
       axis,
       overlaySql: overlay.sql,
       overlayParams: overlay.params,
+      overlayRelations: overlay.relations,
       excludeIds,
       pool: perAxis * 3,
       keyCount,
@@ -322,7 +325,7 @@ export function recommendSkillset(
   skill: SevenKSkillProfile,
   axisFilter: MapAxis | null,
   count: number,
-  overlay: { sql: string | null; params: unknown[] },
+  overlay: CandidateOverlay,
   excludeIds: string[],
   keyCount: number,
   axisThresholds: AxisThresholds = DEFAULT_AXIS_THRESHOLDS,
@@ -336,6 +339,7 @@ export function recommendSkillset(
       axis,
       overlaySql: overlay.sql,
       overlayParams: overlay.params,
+      overlayRelations: overlay.relations,
       excludeIds,
       pool: perAxis * 3,
       keyCount,
@@ -366,7 +370,7 @@ export function recommendDeficit(
   db: Db,
   skill: SevenKSkillProfile,
   count: number,
-  overlay: { sql: string | null; params: unknown[] },
+  overlay: CandidateOverlay,
   excludeIds: string[],
   keyCount: number,
   axisThresholds: AxisThresholds = DEFAULT_AXIS_THRESHOLDS,
@@ -385,6 +389,7 @@ export function recommendDeficit(
     axis: weak,
     overlaySql: overlay.sql,
     overlayParams: overlay.params,
+    overlayRelations: overlay.relations,
     excludeIds,
     pool: count * 3,
     keyCount,

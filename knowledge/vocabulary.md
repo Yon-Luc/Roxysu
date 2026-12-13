@@ -195,7 +195,7 @@ One canonical lowercase label from `HUB_TAGS_BY_MODE` / `VALID_TAGS` that a shar
 
 **Not:** "label", "category", "pattern name" when meaning a tag
 
-**In code:** `packages/db/src/hub/schema.ts:HUB_TAG_GROUPS_BY_MODE`, `apps/server/public/lib/hub.ts:HUB_TAG_GROUPS_BY_MODE`
+**In code:** `packages/db/src/hub/tags.ts:HUB_TAG_GROUPS_BY_MODE` (re-exported by `@roxysu/db/hub`). The Community picker imports that module; it does not keep a second copy.
 
 **See:** [features/hub/](features/hub/index.md)
 

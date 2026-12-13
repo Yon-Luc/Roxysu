@@ -8,8 +8,7 @@ import {
 } from "@roxysu/mania-difficulty";
 import type { ChartNote, ParsedOsuChart } from "@roxysu/osu-chart";
 
-/** Estimator id stored in the dan ratings store. */
-export const REWORK_ALGORITHM = "mania-difficulty";
+export { REWORK_ALGORITHM } from "@roxysu/mania-difficulty/algorithm";
 
 export type ReworkDanValues = {
   star: number;

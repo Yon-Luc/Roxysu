@@ -63,7 +63,7 @@ import {
 import {
   SYNC_PAUSE_WHEN_UNFOCUSED_KEY,
   SYNC_UI_FOCUSED_KEY,
-} from "./system";
+} from "@roxysu/db/settings-keys";
 import {
   OSU_DATA_PATH_SETTING_KEY,
   buildResolvedOsuPaths,

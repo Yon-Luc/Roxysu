@@ -4,22 +4,11 @@ import {
 } from "@roxysu/db/client.node";
 import { db } from "./db.node";
 import { createApp } from "./createApp";
-import { startPollLoop } from "./sse";
-import { startAnalyticsPipeline } from "./analytics/pipeline";
-import { startBmsSync } from "./bms/sync";
-import { startDanVariantJob } from "./map-analysis/danVariantJob";
-import { maybePullCalcBundleOnBoot } from "./map-analysis/calcBundle";
-import {
-  relabelStoredReworkDans,
-  startReworkDanBackfill,
-} from "./map-analysis/reworkDanJob";
-import { startPatternAnalysisBackfill } from "./map-analysis/patternAnalysisJob";
-import { startCollectionMatchCache } from "./shared/collectionMatchCache";
+import { startBackground, stopBackground, type BackgroundStops } from "./boot";
 import { guardUpgradeSocketErrors } from "./shared/upgradeSocketGuard";
 import { clearStuckMirrorBatchLocks } from "./mirrors";
 import { shutdownBackgroundWork } from "./shutdownJobs";
 import { attachParentLifeline } from "./parentLifeline";
-import { ensureTosuStarted, stopTosuAdapter } from "./tosu";
 import { discardScoreTransferUploads } from "./score-transfer/transfer";
 import {
   armNodeListen,
@@ -49,10 +38,12 @@ async function main() {
     staticAssetsDir,
   });
 
-  let stopPoll: () => void = () => {};
-  let stopAnalytics: () => void = () => {};
-  let stopBmsSync: () => void = () => {};
-  let stopDanVariants: () => void = () => {};
+  let stops: BackgroundStops = {
+    stopPoll: () => {},
+    stopAnalytics: () => {},
+    stopBmsSync: () => {},
+    stopDanVariants: () => {},
+  };
 
   function onListening(): void {
     // Desktop DD-2: clear a crashed run's locks only once this process owns
@@ -68,24 +59,7 @@ async function main() {
         "[mirrors] cleared stuck download / open-in-osu lock — batches can start again",
       );
     }
-    // /api/tosu/live awaits the same bootstrap, so the snapshot is not served
-    // with uninitialized settings.
-    void ensureTosuStarted(db);
-    stopPoll = startPollLoop(db);
-    stopAnalytics = startAnalyticsPipeline(db);
-    stopBmsSync = startBmsSync(db);
-    stopDanVariants = startDanVariantJob(db);
-    startCollectionMatchCache(db);
-    // Boot calc-bundle replace may drop stored rows the shipped file does not
-    // contain; recomputing only those keeps the version bump cheap. Nulled illegal
-    // chart shapes (keymode terms, e.g. 7K jumpstream) are refilled by the pattern
-    // job the same way.
-    void maybePullCalcBundleOnBoot(db).then((boot) => {
-      // After apply, so a shipped bundle's band-suffixed labels do not stick.
-      relabelStoredReworkDans(db);
-      if (boot && boot.droppedLeftovers > 0) startReworkDanBackfill(db);
-      if (boot && boot.nulledShapes > 0) startPatternAnalysisBackfill(db);
-    });
+    stops = startBackground(db);
     console.log(`🦊 Roxysu (node) running at ${listenUrl(listen)}`);
     console.log(`[static] ${staticAssetsDir}`);
   }
@@ -110,11 +84,7 @@ async function main() {
       // best-effort
     }
 
-    stopBmsSync();
-    stopAnalytics();
-    stopDanVariants();
-    stopTosuAdapter();
-    stopPoll();
+    stopBackground(stops);
     try {
       // @elysiajs/node may not keep the same stop() contract as Bun.
       if (typeof app.stop === "function") {

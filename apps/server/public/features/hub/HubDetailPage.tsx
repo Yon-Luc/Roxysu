@@ -28,7 +28,7 @@ import {
   type HubTag,
   HUB_MODE_LABELS,
   HUB_MODE_TAGS,
-  HUB_TAGS,
+  VALID_TAGS,
 } from "../../lib/hub";
 import {
   formatHubDominantMode,
@@ -232,7 +232,7 @@ export function HubDetailPage({ id }: { id: string }) {
 
   const meQuery = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
-    enabled: !!jwt,
+    enabled: Boolean(hubUrl && jwt),
     queryFn: () => fetchHubMe(hubUrl, jwt!),
     retry: false,
   });
@@ -309,7 +309,7 @@ export function HubDetailPage({ id }: { id: string }) {
     setEditDescription(c.description);
     setEditTags(
       c.tags.filter((t): t is HubTag =>
-        (HUB_TAGS as readonly string[]).includes(t),
+        (VALID_TAGS as readonly string[]).includes(t),
       ),
     );
     setEditMode(initialEditMode(c.tags));

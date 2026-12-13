@@ -59,14 +59,6 @@ export {
   PATTERN_LABELS_INTERLUDE,
 } from "@roxysu/mania-pattern-analysis";
 export type { PatternLabel } from "@roxysu/mania-pattern-analysis";
-/** @deprecated Use analyzeManiaFromOsuText */
-export { analyzeManiaFromOsuText as analyze7kFromOsuText } from "@roxysu/mania-pattern-analysis";
-/** @deprecated Use analyzeManiaNotes */
-export { analyzeManiaNotes as analyze7kNotes } from "@roxysu/mania-pattern-analysis";
-/** @deprecated Use analyzeManiaStructuralFromOsuText */
-export { analyzeManiaStructuralFromOsuText as analyze7kStructuralFromOsuText } from "@roxysu/mania-pattern-analysis";
-/** @deprecated Use analyzeManiaStructuralNotes */
-export { analyzeManiaStructuralNotes as analyze7kStructuralNotes } from "@roxysu/mania-pattern-analysis";
 export {
   getPatternAnalysisJobState,
   getPatternAnalysisJobStatus,
@@ -78,6 +70,7 @@ export {
 } from "./patternAnalysisJob";
 export {
   getDanVariantJobState,
+  getDanVariantJobStatus,
   startDanVariantJob,
   stopDanVariantJob,
 } from "./danVariantJob";

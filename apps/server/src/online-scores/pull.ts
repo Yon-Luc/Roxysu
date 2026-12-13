@@ -1,8 +1,7 @@
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { and, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import {
   beatmaps,
@@ -12,7 +11,12 @@ import {
 import { defaultDbPath } from "@roxysu/db/path";
 import type { Db } from "@roxysu/db/types";
 import { resolveScoresUsernames } from "../analytics/scoreUsername";
-import { armProcessTimeout } from "../score-transfer/transfer";
+import {
+  isBunRuntime,
+  parseResultLine,
+  realmReaderDir,
+  spawnRealmReaderCli,
+} from "../shared/realmCli";
 import { HubTimeoutError, hubFetch, readHubJson } from "../hubFetch";
 import { resolveHubBaseUrl } from "../hubUrl";
 import {
@@ -76,17 +80,6 @@ type WritePayload = {
   countryCode: null;
   rows: unknown[];
 };
-
-function isBunRuntime(): boolean {
-  return typeof (process.versions as { bun?: string }).bun === "string";
-}
-
-function realmReaderDir(): string {
-  const fromEnv = process.env.ROXYSU_REALM_READER_DIR?.trim();
-  if (fromEnv) return fromEnv;
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "../../../realm-reader");
-}
 
 export type LocalOsuPlayer = {
   username: string;
@@ -394,18 +387,12 @@ export async function previewOnlineScores(
 }
 
 function parseCliResult(stdout: string): WriteResult {
-  const line = stdout
-    .split("\n")
-    .map((l) => l.trim())
-    .find((l) => l.startsWith("RESULT "));
-  if (!line) {
+  const parsed = parseResultLine(stdout) as
+    | (WriteResult & { ok: boolean; error?: string; code?: string })
+    | null;
+  if (!parsed) {
     return { ok: false, error: "Score write produced no result", code: "other" };
   }
-  const parsed = JSON.parse(line.slice("RESULT ".length)) as WriteResult & {
-    ok: boolean;
-    error?: string;
-    code?: WriteResult extends { ok: false } ? WriteResult["code"] : never;
-  };
   if (!parsed.ok) {
     return {
       ok: false,
@@ -418,45 +405,10 @@ function parseCliResult(stdout: string): WriteResult {
 
 const WRITE_CLI_TIMEOUT_MS = 45_000;
 
-function runWriteCli(payloadPath: string): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      "npx",
-      ["tsx", "src/write-online-scores-once.ts", payloadPath],
-      {
-        cwd: realmReaderDir(),
-        env: { ...process.env, DB_PATH: process.env.DB_PATH ?? defaultDbPath() },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let stdout = "";
-    let stderr = "";
-    let settled = false;
-    const finish = (fn: () => void) => {
-      if (settled) return;
-      settled = true;
-      clear();
-      fn();
-    };
-    const clear = armProcessTimeout(
-      () => {
-        child.kill("SIGKILL");
-      },
-      WRITE_CLI_TIMEOUT_MS,
-      () => finish(() => reject(new Error("Score write timed out"))),
-    );
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on("error", (err) => finish(() => reject(err)));
-    child.on("close", (code) => {
-      finish(() => resolve({ stdout, stderr, exitCode: code ?? 1 }));
-    });
+function runWriteCli(payloadPath: string) {
+  return spawnRealmReaderCli("src/write-online-scores-once.ts", [payloadPath], {
+    timeoutMs: WRITE_CLI_TIMEOUT_MS,
+    timeoutMessage: "Score write timed out",
   });
 }
 

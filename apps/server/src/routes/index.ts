@@ -57,12 +57,5 @@ export function createFullApiRoutes() {
   return productApi().use(mirrorRoutes).use(ratingLabRoutes);
 }
 
-/** @deprecated Prefer createFullApiRoutes / createProductApiRoutes. */
-export function createApiRoutes(options: { includeLab?: boolean } = {}) {
-  return options.includeLab === false
-    ? createProductApiRoutes()
-    : createFullApiRoutes();
-}
-
 // Do NOT eagerly `createFullApiRoutes()` here — that pulls Rating Lab into the
 // desktop Node cold-eval path even when createApp only mounts product routes.

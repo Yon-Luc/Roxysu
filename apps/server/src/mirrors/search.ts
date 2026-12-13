@@ -208,8 +208,8 @@ const HINAI_STATUS_CODE: Partial<
   loved: 4,
 };
 
-/** Page size requested from mirrors; keep in sync with MIRROR_PAGE_CAPACITY in searchOnline.ts. */
-const HINAI_PAGE_SIZE = 100;
+/** Page size requested from mirrors and expected by the crawl. */
+export const MIRROR_PAGE_CAPACITY = 100;
 
 function setOptionalNumberParam(
   url: URL,
@@ -247,7 +247,7 @@ export function buildHinaiV2SearchUrl(params: MirrorSearchParams): string {
   setOptionalNumberParam(url, "max_bpm", params.maxBpm);
   setOptionalNumberParam(url, "min_length", params.minLength);
   setOptionalNumberParam(url, "max_length", params.maxLength);
-  url.searchParams.set("limit", String(HINAI_PAGE_SIZE));
+  url.searchParams.set("limit", String(MIRROR_PAGE_CAPACITY));
   url.searchParams.set("page", String(Math.max(0, params.page ?? 0)));
   return url.toString();
 }
@@ -279,9 +279,9 @@ export function buildHinaiSearchUrl(params: MirrorSearchParams): string {
   setOptionalNumberParam(url, "max_bpm", params.maxBpm);
   setOptionalNumberParam(url, "min_length", params.minLength);
   setOptionalNumberParam(url, "max_length", params.maxLength);
-  url.searchParams.set("amount", String(HINAI_PAGE_SIZE));
+  url.searchParams.set("amount", String(MIRROR_PAGE_CAPACITY));
   const page = Math.max(0, params.page ?? 0);
-  url.searchParams.set("offset", String(page * HINAI_PAGE_SIZE));
+  url.searchParams.set("offset", String(page * MIRROR_PAGE_CAPACITY));
   return url.toString();
 }
 

@@ -3,17 +3,19 @@ import type { Db } from "@roxysu/db/types";
 import { parseQuery } from "./parse";
 import { compileQuery } from "./compile";
 import type { AstNode } from "./ast";
-import { astUsesRetry } from "./astUsesRetry";
-import { PATTERN_ALGORITHM } from "@roxysu/mania-pattern-analysis";
+import {
+  BEATMAP_SET_JOIN,
+  DAN_RATINGS_JOIN,
+  MASTERY_JOIN,
+  PATTERN_JOIN,
+  retryJoin,
+} from "./sqlFragments";
 import {
   resolveScoresGamemodeSync,
   scoresGamemodeSqlLiteral,
   type ScoreGamemodeId,
 } from "../analytics/scoreGamemode";
-import {
-  resolveScoresUsernamesSync,
-  scoresUsernameSqlLiteral,
-} from "../analytics/scoreUsername";
+import { resolveScoresUsernamesSync } from "../analytics/scoreUsername";
 import {
   readAxisThresholdsSync,
   type AxisThresholds,
@@ -103,34 +105,18 @@ export type DistributionBin = {
 
 type SqlBinding = string | number | bigint | boolean | null;
 
-function retryJoin(ctx: QueryContext, includeRetry: boolean): string {
-  if (!includeRetry) return "";
-  const userFilterS = scoresUsernameSqlLiteral(ctx.usernames, "s.user_username");
-  const modeFilterS = scoresGamemodeSqlLiteral(ctx.gamemode, "s.ruleset_short_name");
-  return `
-  LEFT JOIN (
-    SELECT s.beatmap_id, MAX(sm.retry_index) AS max_retry
-    FROM scores s
-    JOIN score_metrics sm ON sm.score_id = s.id
-    WHERE s.delete_pending = 0 AND s.beatmap_id IS NOT NULL
-      ${userFilterS}
-      ${modeFilterS}
-    GROUP BY s.beatmap_id
-  ) rs ON rs.beatmap_id = b.id`;
-}
-
 function baseFrom(ctx: QueryContext, includeRetry = false): string {
   // Play aggregates live on mastery (filled by analytics). Avoid per-request
   // GROUP BY scores + json_extract — that used to dominate Practice/Search cost.
+  // Card columns always need mastery and dan ratings; pattern is joined so a
+  // filter that names `pa` cannot outrun the FROM.
   return `
   FROM beatmaps b
-  LEFT JOIN mastery m ON m.beatmap_id = b.id
-  ${retryJoin(ctx, includeRetry)}
-  LEFT JOIN beatmap_sets bs ON bs.id = b.set_id
-  LEFT JOIN beatmap_dan_ratings dr_r
-    ON dr_r.beatmap_id = b.id AND dr_r.algorithm = 'mania-difficulty'
-  LEFT JOIN beatmap_pattern_analysis pa
-    ON pa.beatmap_id = b.id AND pa.algorithm = '${PATTERN_ALGORITHM}'
+  ${MASTERY_JOIN}
+  ${includeRetry ? retryJoin(ctx) : ""}
+  ${BEATMAP_SET_JOIN}
+  ${DAN_RATINGS_JOIN}
+  ${PATTERN_JOIN}
 `;
 }
 
@@ -284,7 +270,7 @@ function resolveFilter(
   return {
     sql: compiled.sql,
     params: compiled.params,
-    usesRetry: astUsesRetry(ast),
+    usesRetry: compiled.relations.retry,
   };
 }
 
@@ -326,7 +312,7 @@ export function executeAst(
   });
   return executeFilter(db, compiled.sql, compiled.params, ctx, {
     ...opts,
-    includeRetry: astUsesRetry(ast),
+    includeRetry: compiled.relations.retry,
   });
 }
 

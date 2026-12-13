@@ -5,6 +5,7 @@ import {
   compileQuery,
   toStructuredQuery,
 } from "../../query-language";
+import type { QueryRelations } from "../../query-language/compile";
 import {
   estimateSevenKSkill,
   parseSkillKeyCount,
@@ -114,15 +115,26 @@ export function recommendSevenK(
 
   let overlaySql: string | null = null;
   let overlayParams: unknown[] = [];
+  let overlayRelations: QueryRelations = {
+    mastery: false,
+    retry: false,
+    dan: false,
+    pattern: false,
+  };
   const overlayQ = toStructuredQuery(opts.q);
   if (overlayQ) {
     const ast = parseQuery(overlayQ);
     const compiled = compileQuery(ast, { axisThresholds });
     overlaySql = compiled.sql;
     overlayParams = compiled.params;
+    overlayRelations = compiled.relations;
   }
 
-  const overlay = { sql: overlaySql, params: overlayParams };
+  const overlay = {
+    sql: overlaySql,
+    params: overlayParams,
+    relations: overlayRelations,
+  };
   const totalMapsConsidered = countKeymodeWithRework(db, keyCount);
 
   // Companella defaults skillset focus to the player's strongest axis when unset.

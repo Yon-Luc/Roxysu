@@ -1,18 +1,7 @@
 import { clearStuckRealmReaderPause, closeDb } from "@roxysu/db/client.bun";
 import { app } from "./app";
 import { db } from "./db";
-import { startPollLoop } from "./sse";
-import { startAnalyticsPipeline } from "./analytics/pipeline";
-import { startBmsSync } from "./bms/sync";
-import { startDanVariantJob } from "./map-analysis/danVariantJob";
-import { maybePullCalcBundleOnBoot } from "./map-analysis/calcBundle";
-import {
-  relabelStoredReworkDans,
-  startReworkDanBackfill,
-} from "./map-analysis/reworkDanJob";
-import { startPatternAnalysisBackfill } from "./map-analysis/patternAnalysisJob";
-import { startCollectionMatchCache } from "./shared/collectionMatchCache";
-import { ensureTosuStarted, stopTosuAdapter } from "./tosu";
+import { startBackground, stopBackground, type BackgroundStops } from "./boot";
 import { clearStuckMirrorBatchLocks } from "./mirrors";
 import { shutdownBackgroundWork } from "./shutdownJobs";
 import { attachParentLifeline } from "./parentLifeline";
@@ -53,31 +42,12 @@ function clearStuckLocks(): void {
   }
 }
 
-function startBackground(): void {
-  // /api/tosu/live awaits the same bootstrap, so the snapshot is not served
-  // with uninitialized settings.
-  void ensureTosuStarted(db);
-  stopPoll = startPollLoop(db);
-  stopAnalytics = startAnalyticsPipeline(db);
-  stopBmsSync = startBmsSync(db);
-  stopDanVariants = startDanVariantJob(db);
-  startCollectionMatchCache(db);
-  // Boot calc-bundle replace may drop stored rows the shipped file does not
-  // contain; recomputing only those keeps the version bump cheap. Nulled illegal
-  // chart shapes (keymode terms, e.g. 7K jumpstream) are refilled by the pattern
-  // job the same way.
-  void maybePullCalcBundleOnBoot(db).then((boot) => {
-    // After apply, so a shipped bundle's band-suffixed labels do not stick.
-    relabelStoredReworkDans(db);
-    if (boot && boot.droppedLeftovers > 0) startReworkDanBackfill(db);
-    if (boot && boot.nulledShapes > 0) startPatternAnalysisBackfill(db);
-  });
-}
-
-let stopPoll: () => void = () => {};
-let stopAnalytics: () => void = () => {};
-let stopBmsSync: () => void = () => {};
-let stopDanVariants: () => void = () => {};
+let stops: BackgroundStops = {
+  stopPoll: () => {},
+  stopAnalytics: () => {},
+  stopBmsSync: () => {},
+  stopDanVariants: () => {},
+};
 
 try {
   app.listen({ port: listen.port, hostname: listen.hostname });
@@ -90,7 +60,7 @@ try {
   process.exit(1);
 }
 clearStuckLocks();
-startBackground();
+stops = startBackground(db);
 console.log(`🦊 Roxysu running at ${listenUrl(listen)}`);
 
 let shuttingDown = false;
@@ -107,11 +77,7 @@ async function shutdown(signal: string) {
     // best-effort
   }
 
-  stopTosuAdapter();
-  stopBmsSync();
-  stopAnalytics();
-  stopDanVariants();
-  stopPoll();
+  stopBackground(stops);
   try {
     await app.stop(true);
   } catch (err) {

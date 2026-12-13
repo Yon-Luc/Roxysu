@@ -57,7 +57,7 @@ export function HubBrowsePage() {
 
   const meQuery = useQuery({
     queryKey: ["hub-me", hubUrl, jwt],
-    enabled: !!jwt,
+    enabled: Boolean(hubUrl && jwt),
     queryFn: () => fetchHubMe(hubUrl, jwt!),
     retry: false,
   });
@@ -96,24 +96,15 @@ export function HubBrowsePage() {
 
   const favoritesQuery = useQuery({
     queryKey: ["hub-favorites", hubUrl, jwt],
-    enabled: tab === "favorites" && !!jwt,
+    enabled: tab === "favorites" && Boolean(hubUrl && jwt),
     queryFn: () => fetchHubFavorites(hubUrl, jwt!),
   });
 
   const listQuery = useQuery({
     queryKey: ["hub-collections", hubUrl, tags, debouncedQ, mode, page, jwt],
-    enabled: tab === "browse",
+    enabled: tab === "browse" && Boolean(hubUrl),
     queryFn: () => {
-      const modeToken =
-        mode === "mania"
-          ? "mode=m"
-          : mode === "std"
-            ? "mode=o"
-            : mode === "ctb"
-              ? "mode=f"
-              : mode === "taiko"
-                ? "mode=t"
-                : "";
+      const modeToken = mode === "all" ? "" : `mode=${mode}`;
       const qParts = [debouncedQ, modeToken].filter(Boolean);
       return fetchHubCollections(hubUrl, {
         page,

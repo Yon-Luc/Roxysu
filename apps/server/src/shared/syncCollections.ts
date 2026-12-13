@@ -2,8 +2,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { spawn } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import {
+  isBunRuntime,
+  parseResultLine,
+  realmReaderDir,
+  spawnRealmReaderCli,
+} from "./realmCli";
 import type { Db } from "@roxysu/db/types";
 import {
   beatmaps,
@@ -91,17 +96,6 @@ function chunkIds(ids: number[]): number[][] {
   return out;
 }
 
-function isBunRuntime(): boolean {
-  return typeof (process.versions as { bun?: string }).bun === "string";
-}
-
-function realmReaderDir(): string {
-  const fromEnv = process.env.ROXYSU_REALM_READER_DIR?.trim();
-  if (fromEnv) return fromEnv;
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "../../../realm-reader");
-}
-
 function realmSyncModulePath(): string {
   const dir = realmReaderDir();
   const packaged = path.join(dir, "syncCollections.js");
@@ -131,54 +125,20 @@ function resolveRealmPathForSync(): string {
 }
 
 /** Bun monorepo: Realm cannot load in-process — spawn the Node CLI. */
-function runSyncCli(
-  payloadPath: string,
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      "npx",
-      ["tsx", "src/sync-collections-once.ts", payloadPath],
-      {
-        cwd: realmReaderDir(),
-        env: {
-          ...process.env,
-          DB_PATH: process.env.DB_PATH ?? defaultDbPath(),
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      resolve({ stdout, stderr, exitCode: code ?? 1 });
-    });
-  });
+function runSyncCli(payloadPath: string) {
+  return spawnRealmReaderCli("src/sync-collections-once.ts", [payloadPath]);
 }
 
 function parseCliResult(stdout: string): CollectionSyncResult {
-  const line = stdout
-    .split("\n")
-    .map((l) => l.trim())
-    .find((l) => l.startsWith("RESULT "));
-  if (!line) {
+  const parsed = parseResultLine(stdout);
+  if (!parsed) {
     return {
       ok: false,
       error: "Collection sync produced no result",
       code: "other",
     };
   }
-
-  return JSON.parse(line.slice("RESULT ".length)) as CollectionSyncResult;
+  return parsed as CollectionSyncResult;
 }
 
 /** Distinct MD5 hashes for beatmaps in the given beatmapset online IDs. */

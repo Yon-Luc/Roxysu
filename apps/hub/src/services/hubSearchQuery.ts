@@ -1,4 +1,5 @@
-import { isHubRuleset, type HubRuleset } from "./collectionStats";
+import { normalizeOsuRuleset } from "@roxysu/db/ruleset";
+import { type HubRuleset } from "./collectionStats";
 
 export type HubSearchFilters = {
   /** Remaining free-text after stripping field filters. */
@@ -9,23 +10,6 @@ export type HubSearchFilters = {
   starsMin: number | null;
   /** Collection must include diffs at or below this (starsMin <= max). */
   starsMax: number | null;
-};
-
-const MODE_ALIASES: Record<string, HubRuleset> = {
-  osu: "osu",
-  "osu!": "osu",
-  standard: "osu",
-  std: "osu",
-  o: "osu",
-  taiko: "taiko",
-  t: "taiko",
-  fruits: "fruits",
-  catch: "fruits",
-  ctb: "fruits",
-  c: "fruits",
-  f: "fruits",
-  mania: "mania",
-  m: "mania",
 };
 
 /**
@@ -46,9 +30,8 @@ export function parseHubSearchQuery(raw: string | undefined): HubSearchFilters {
   for (const token of raw.trim().split(/\s+/)) {
     const modeMatch = /^mode=(.+)$/i.exec(token);
     if (modeMatch) {
-      const alias = modeMatch[1]!.trim().toLowerCase();
-      const mode = MODE_ALIASES[alias];
-      if (mode && isHubRuleset(mode)) filters.mode = mode;
+      const mode = normalizeOsuRuleset(modeMatch[1]);
+      if (mode) filters.mode = mode;
       continue;
     }
 

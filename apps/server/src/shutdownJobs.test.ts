@@ -73,6 +73,7 @@ describe("shutdownBackgroundWork", () => {
       "idle",
       "idle",
       "idle",
+      "idle",
     ]);
   });
 });

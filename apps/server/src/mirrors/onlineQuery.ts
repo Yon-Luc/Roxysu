@@ -9,6 +9,7 @@ import {
   isOnlineBeatmapStatus,
   type BeatmapStatusName,
 } from "../query-language/status";
+import { normalizeOsuRuleset } from "@roxysu/db/ruleset";
 import type { MirrorSearchParams, OnlineBeatmapSet } from "./search";
 
 /** Numeric comparison applied after the mirror returns a page of sets. */
@@ -59,24 +60,6 @@ const UNSUPPORTED_FIELDS = new Set([
   "difficulty",
 ]);
 
-const MODE_ALIASES: Record<string, Exclude<MirrorSearchParams["mode"], "any" | undefined>> =
-  {
-    osu: "osu",
-    "osu!": "osu",
-    standard: "osu",
-    std: "osu",
-    o: "osu",
-    taiko: "taiko",
-    t: "taiko",
-    fruits: "fruits",
-    catch: "fruits",
-    ctb: "fruits",
-    c: "fruits",
-    f: "fruits",
-    mania: "mania",
-    m: "mania",
-  };
-
 const MIRROR_STATUS: Record<
   string,
   Exclude<MirrorSearchParams["status"], "any" | undefined>
@@ -112,8 +95,7 @@ function flattenAnd(node: AstNode, out: FieldTerm[]): void {
 }
 
 function normalizeMode(raw: string): Exclude<MirrorSearchParams["mode"], "any" | undefined> {
-  const key = raw.trim().toLowerCase();
-  const mode = MODE_ALIASES[key];
+  const mode = normalizeOsuRuleset(raw);
   if (!mode) {
     throw new OnlineQueryError(
       `Unknown mode for online search: ${raw} (expected osu, taiko, fruits/catch, or mania)`,

@@ -6,6 +6,7 @@ import {
   buildBaseKeymodeFilter,
   loadCandidates,
   type CandidateRow,
+  type QueryRelations,
 } from "./candidates";
 import {
   DEFAULT_AXIS_THRESHOLDS,
@@ -22,6 +23,7 @@ export function pickCandidatesInRange(
     axis: "rc" | "ln" | "fln" | null;
     overlaySql: string | null;
     overlayParams: unknown[];
+    overlayRelations?: QueryRelations;
     excludeIds: string[];
     pool: number;
     keyCount: number;
@@ -58,6 +60,7 @@ export function pickCandidatesInRange(
     filter.params,
     opts.excludeIds,
     opts.pool,
+    opts.overlayRelations,
   );
 
   const minRatio = opts.targetRatio - opts.tolerance;

@@ -367,6 +367,10 @@ function enqueueFullScan(db: Db): void {
   }
 }
 
+export function getDanVariantJobStatus(): DanVariantJobStatus {
+  return job.status;
+}
+
 /** Request stop; current batch finishes, then job goes idle. */
 export function stopDanVariantJob(): DanVariantJobState {
   if (job.status === "running" || job.status === "paused") {

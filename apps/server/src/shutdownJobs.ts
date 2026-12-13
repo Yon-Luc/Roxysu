@@ -1,6 +1,7 @@
 import type { Db } from "@roxysu/db/types";
 import { shutdownAnalyticsPipeline } from "./analytics/pipeline";
 import {
+  getDanVariantJobStatus,
   getPatternAnalysisJobStatus,
   getReworkDanJobStatus,
   stopDanVariantJob,
@@ -28,7 +29,8 @@ const DEFAULT_TIMEOUT_MS = 3_000;
 const POLL_MS = 50;
 
 function activeStatus(status: string): boolean {
-  return status === "running" || status === "stopping";
+  // paused is a memory wait that resumes and writes; treat it as still busy.
+  return status === "running" || status === "stopping" || status === "paused";
 }
 
 function defaultDeps(db: Db): ShutdownJobsDeps {
@@ -48,6 +50,7 @@ function defaultDeps(db: Db): ShutdownJobsDeps {
       () => getManiaRatingJobStatus(),
       () => getReworkDanJobStatus(),
       () => getPatternAnalysisJobStatus(),
+      () => getDanVariantJobStatus(),
     ],
     sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     now: Date.now,

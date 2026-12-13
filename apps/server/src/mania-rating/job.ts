@@ -10,6 +10,7 @@ import { publish } from "../shared/events";
 import {
   BEATMAP_SET_JOIN,
   beatmapFilterWhere,
+  relationJoins,
 } from "../query-language/sqlFragments";
 import { runAnalyticsPipeline } from "../analytics/pipeline";
 import { LAZER_MASTER_VERSION } from "./registry";
@@ -94,6 +95,7 @@ function countMissingForQuery(
   versionId: string,
   filterSql: string,
   params: SqlBinding[],
+  joins = "",
 ): number {
   const where = beatmapFilterWhere(filterSql);
   const row = db.$client
@@ -102,6 +104,7 @@ function countMissingForQuery(
       SELECT COUNT(*) AS n
       FROM beatmaps b
       ${BEATMAP_SET_JOIN}
+      ${joins}
       LEFT JOIN beatmap_mania_ratings mr
         ON mr.beatmap_id = b.id AND mr.version_id = ?
       ${where}
@@ -129,6 +132,7 @@ function countMapsForQuery(
   db: Db,
   filterSql: string,
   params: SqlBinding[],
+  joins = "",
 ): number {
   const where = beatmapFilterWhere(filterSql);
   const row = db.$client
@@ -137,6 +141,7 @@ function countMapsForQuery(
       SELECT COUNT(*) AS n
       FROM beatmaps b
       ${BEATMAP_SET_JOIN}
+      ${joins}
       ${where}
         AND lower(COALESCE(b.ruleset_short_name, '')) = 'mania'
     `,
@@ -307,9 +312,10 @@ function fetchBatchBeatmapIds(
   filterSql: string,
   params: SqlBinding[],
   limit: number,
-  options: { force?: boolean; offset?: number } = {},
+  options: { force?: boolean; offset?: number; joins?: string } = {},
 ): string[] {
   const where = beatmapFilterWhere(filterSql);
+  const joins = options.joins ?? "";
   if (options.force) {
     const rows = db.$client
       .query(
@@ -317,6 +323,7 @@ function fetchBatchBeatmapIds(
         SELECT b.id
         FROM beatmaps b
         ${BEATMAP_SET_JOIN}
+        ${joins}
         ${where}
           AND lower(COALESCE(b.ruleset_short_name, '')) = 'mania'
         ORDER BY b.id
@@ -334,6 +341,7 @@ function fetchBatchBeatmapIds(
       SELECT b.id
       FROM beatmaps b
       ${BEATMAP_SET_JOIN}
+      ${joins}
       LEFT JOIN beatmap_mania_ratings mr
         ON mr.beatmap_id = b.id AND mr.version_id = ?
       ${where}
@@ -379,13 +387,17 @@ async function runBatch(): Promise<void> {
   try {
     const ast = parseQuery(query);
     const compiled = compileQuery(ast);
+    const joins = relationJoins(compiled.relations, {
+      usernames: null,
+      gamemode: null,
+    });
     const ids = fetchBatchBeatmapIds(
       db,
       versionId,
       compiled.sql,
       asBindings(compiled.params),
       BATCH_SIZE,
-      { force: job.force, offset: job.offset },
+      { force: job.force, offset: job.offset, joins },
     );
 
     if (ids.length === 0) {
@@ -400,6 +412,7 @@ async function runBatch(): Promise<void> {
           versionId,
           compiled.sql,
           asBindings(compiled.params),
+          joins,
         );
 
     const result = await backfillManiaRatings(db, versionId, {
@@ -437,6 +450,7 @@ async function runBatch(): Promise<void> {
       versionId,
       compiled.sql,
       asBindings(compiled.params),
+      joins,
     );
 
     if (remaining === 0) {
@@ -497,13 +511,18 @@ export function startManiaRatingBackfill(
 
   const ast = parseQuery(query);
   const compiled = compileQuery(ast);
+  const joins = relationJoins(compiled.relations, {
+    usernames: null,
+    gamemode: null,
+  });
   const pending = force
-    ? countMapsForQuery(db, compiled.sql, asBindings(compiled.params))
+    ? countMapsForQuery(db, compiled.sql, asBindings(compiled.params), joins)
     : countMissingForQuery(
         db,
         versionId,
         compiled.sql,
         asBindings(compiled.params),
+        joins,
       );
 
   if (pending === 0) {

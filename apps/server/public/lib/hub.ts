@@ -1,6 +1,24 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import {
+  HUB_MODE_TAGS,
+  HUB_TAG_GROUPS_BY_MODE,
+  HUB_TAGS_BY_MODE,
+  VALID_TAGS,
+  type HubModeTag,
+  type Tag,
+} from "@roxysu/db/hub/tags";
 import { fetchSystemStatus } from "./api";
+
+export {
+  HUB_MODE_TAGS,
+  HUB_TAG_GROUPS_BY_MODE,
+  HUB_TAGS_BY_MODE,
+  VALID_TAGS,
+};
+export type { HubModeTag };
+/** Saved collection tags, including retired ones the picker no longer offers. */
+export type HubTag = Tag;
 
 const HUB_JWT_KEY = "roxysu:hub-jwt";
 
@@ -41,17 +59,22 @@ export function useHubJwt(): string | null {
   return jwt;
 }
 
-export function useHubUrl(): string {
-  const { data } = useQuery({
+/**
+ * Hub base URL from system-status. Null until that response arrives, so a
+ * signed-in session cannot send its bearer to the localhost fallback.
+ */
+export function useHubUrl(): string | null {
+  const { data, isSuccess } = useQuery({
     queryKey: ["system-status"],
     queryFn: fetchSystemStatus,
     staleTime: 60_000,
   });
-  return data?.hubUrl ?? "http://localhost:4322";
+  if (!isSuccess || !data.hubUrl) return null;
+  return data.hubUrl;
 }
 
 export function hubLoginUrl(
-  hubUrl: string,
+  hubUrl: string | null,
   opts: { client?: "desktop"; nonce?: string; challenge: string },
 ): string {
   const base = `${hubUrl.replace(/\/$/, "")}/auth/login`;
@@ -175,7 +198,7 @@ export async function prepareWebHubLoginChallenge(): Promise<string> {
 
 /** Redeem a one-time web OAuth handoff id for a JWT (hash callback). */
 export async function redeemHubHandoff(
-  hubUrl: string,
+  hubUrl: string | null,
   handoffId: string,
 ): Promise<string> {
   const verifier = sessionStorage.getItem(WEB_HANDOFF_VERIFIER_KEY);
@@ -205,55 +228,7 @@ export async function redeemHubHandoff(
   return data.token;
 }
 
-export const HUB_MODE_TAGS = ["mania", "std", "ctb", "taiko"] as const;
-export type HubModeTag = (typeof HUB_MODE_TAGS)[number];
-
-/** Secondary tags per mode, grouped under category labels for the picker UI. */
-export const HUB_TAG_GROUPS_BY_MODE = {
-  mania: [
-    { label: "Keys", tags: ["4k", "5k", "6k", "7k", "8k"] },
-    {
-      label: "Skill",
-      tags: ["speed", "jack", "coordination", "technical", "release"],
-    },
-    { label: "Style", tags: ["ln", "rice", "hybrid", "sv"] },
-    { label: "Difficulty", tags: ["stamina", "dan", "beginner"] },
-  ],
-  std: [
-    {
-      label: "Pattern",
-      tags: ["aim", "jump", "stream", "alt", "burst", "speed", "stamina"],
-    },
-    { label: "Style", tags: ["tech", "reading"] },
-    { label: "Level", tags: ["beginner"] },
-  ],
-  ctb: [
-    {
-      label: "Pattern",
-      tags: ["jump", "stream", "hyperdash", "stamina", "speed"],
-    },
-    { label: "Style", tags: ["tech", "anti-flow"] },
-    { label: "Level", tags: ["beginner"] },
-  ],
-  taiko: [
-    { label: "Pattern", tags: ["stream", "stamina", "speed"] },
-    { label: "Style", tags: ["tech", "gimmick"] },
-    { label: "Level", tags: ["beginner"] },
-  ],
-} as const satisfies Record<
-  HubModeTag,
-  readonly { label: string; tags: readonly string[] }[]
->;
-
-/** Flat secondary tags per mode (derived from the grouped structure). */
-export const HUB_TAGS_BY_MODE = {
-  mania: HUB_TAG_GROUPS_BY_MODE.mania.flatMap((g) => g.tags),
-  std: HUB_TAG_GROUPS_BY_MODE.std.flatMap((g) => g.tags),
-  ctb: HUB_TAG_GROUPS_BY_MODE.ctb.flatMap((g) => g.tags),
-  taiko: HUB_TAG_GROUPS_BY_MODE.taiko.flatMap((g) => g.tags),
-} as const satisfies Record<HubModeTag, readonly string[]>;
-
-/** Flat list of every selectable hub tag (modes + secondary). */
+/** Selectable tags (picker). Retired tags stay in VALID_TAGS so edits do not strip them. */
 export const HUB_TAGS = [
   ...HUB_MODE_TAGS,
   "multi-mode",
@@ -264,8 +239,6 @@ export const HUB_TAGS = [
     ...HUB_TAGS_BY_MODE.taiko,
   ]),
 ] as const;
-
-export type HubTag = (typeof HUB_TAGS)[number];
 
 export function hubTagGroupsForMode(
   mode: HubModeTag | "all",
@@ -311,10 +284,13 @@ export function hubStatusClearsJwt(httpStatus: number, sentToken: boolean): bool
 }
 
 export async function hubFetch<T>(
-  hubUrl: string,
+  hubUrl: string | null,
   path: string,
   init?: RequestInit & { token?: string | null },
 ): Promise<T> {
+  if (!hubUrl) {
+    throw new Error("Hub URL is not ready");
+  }
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
   if (init?.body && !headers.has("content-type")) {
@@ -382,12 +358,12 @@ export type HubCollectionDetail = HubCollectionListItem & {
   beatmapIds?: number[];
 };
 
-export function fetchHubMe(hubUrl: string, token: string) {
+export function fetchHubMe(hubUrl: string | null, token: string) {
   return hubFetch<HubMe>(hubUrl, "/auth/me", { token });
 }
 
 export function fetchHubCollections(
-  hubUrl: string,
+  hubUrl: string | null,
   opts: {
     page?: number;
     limit?: number;
@@ -419,7 +395,7 @@ export function fetchHubCollections(
 }
 
 export function fetchHubCollection(
-  hubUrl: string,
+  hubUrl: string | null,
   id: number,
   token?: string | null,
 ) {
@@ -428,7 +404,7 @@ export function fetchHubCollection(
   });
 }
 
-export function exportHubCollection(hubUrl: string, id: number) {
+export function exportHubCollection(hubUrl: string | null, id: number) {
   return hubFetch<{
     collectionId: number;
     name: string;
@@ -438,7 +414,7 @@ export function exportHubCollection(hubUrl: string, id: number) {
 }
 
 export function favoriteHubCollection(
-  hubUrl: string,
+  hubUrl: string | null,
   id: number,
   token: string,
   favorited: boolean,
@@ -454,7 +430,7 @@ export function favoriteHubCollection(
 }
 
 export function createHubCollection(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   body: {
     name: string;
@@ -472,7 +448,7 @@ export function createHubCollection(
 }
 
 export function updateHubCollection(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   id: number,
   body: {
@@ -491,7 +467,7 @@ export function updateHubCollection(
 }
 
 export function deleteHubCollection(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   id: number,
 ) {
@@ -501,7 +477,7 @@ export function deleteHubCollection(
   });
 }
 
-export function fetchHubFavorites(hubUrl: string, token: string) {
+export function fetchHubFavorites(hubUrl: string | null, token: string) {
   return hubFetch<{ data: HubCollectionListItem[] }>(
     hubUrl,
     "/collections/me/favorites",
@@ -524,12 +500,12 @@ export type HubSearchCacheEntry = {
   refreshError: string | null;
 };
 
-export function fetchHubAdminCache(hubUrl: string, token: string) {
+export function fetchHubAdminCache(hubUrl: string | null, token: string) {
   return hubFetch<HubSearchCacheEntry[]>(hubUrl, "/admin/cache", { token });
 }
 
 export function createHubAdminCache(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   body: {
     label?: string;
@@ -557,7 +533,7 @@ export function createHubAdminCache(
 }
 
 export function patchHubAdminCache(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   id: number,
   body: {
@@ -573,7 +549,7 @@ export function patchHubAdminCache(
 }
 
 export function refreshHubAdminCache(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   id: number,
 ) {
@@ -590,7 +566,7 @@ export function refreshHubAdminCache(
 }
 
 export function deleteHubAdminCache(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   id: number,
 ) {
@@ -610,14 +586,14 @@ export type HubCalcBundleMeta = {
   uploadedByUserId: number | null;
 };
 
-export function fetchHubAdminCalcBundles(hubUrl: string, token: string) {
+export function fetchHubAdminCalcBundles(hubUrl: string | null, token: string) {
   return hubFetch<HubCalcBundleMeta[]>(hubUrl, "/admin/calc-bundles", {
     token,
   });
 }
 
 export function deleteHubAdminCalcBundle(
-  hubUrl: string,
+  hubUrl: string | null,
   token: string,
   version: string,
 ) {

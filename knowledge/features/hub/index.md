@@ -34,6 +34,7 @@ touches:
   - apps/hub/drizzle/0006_calc_bundles.sql
   - packages/hub-client
   - packages/db/src/hub/schema.ts
+  - packages/db/src/hub/tags.ts
   - apps/hub/src/routes/bms.ts
   - apps/hub/src/services/bms.ts
   - apps/hub/src/services/bmsCommunity.ts
@@ -187,7 +188,8 @@ Hub does not publish to Cloudflare Workers. When the Hub hostname is orange-clou
 ## Tag taxonomy
 
 Hub collections carry canonical lowercase tags (`VALID_TAGS` in
-`packages/db/src/hub/schema.ts`, mirrored in `apps/server/public/lib/hub.ts`).
+`packages/db/src/hub/tags.ts`, re-exported by `@roxysu/db/hub`). The Community
+picker imports that module.
 Tags are **gamemode-scoped**: each secondary tag belongs to exactly one primary
 mode (`mania` / `std` / `ctb` / `taiko`) and is grouped under a category label
 (Keys / Skill / Style / Difficulty for mania) for the picker UI.
@@ -209,9 +211,8 @@ mode (`mania` / `std` / `ctb` / `taiko`) and is grouped under a category label
   `collection_beatmaps(collection_id)`, unique `(collection_id, beatmap_id)`,
   `collection_tags(tag)`, `collection_favorites(collection_id)`.
 - The picker shows grouped chips for a selected mode (`hubTagGroupsForMode`) and
-  a flat union for "all".
-- Picker copy in `apps/server/public/lib/hub.ts` must stay equal to
-  `packages/db/src/hub/schema.ts` (parity test: `hubTags.test.ts`).
+  a flat union for "all". Edits keep tags in `VALID_TAGS`, including retired
+  ones the picker no longer offers.
 
 **Enforced by:** `apps/hub/src/routes/collections.ts` `parseTagFilters` / create /
 update tag validation — status: verified

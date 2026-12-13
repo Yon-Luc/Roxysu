@@ -17,7 +17,7 @@ describe("buildBaseKeymodeFilter", () => {
 
   test("adds rice LN-ratio bound", () => {
     const filter = buildBaseKeymodeFilter(2, 8, "rc", null, [], 4);
-    expect(filter.sql).toContain("COALESCE(dr.ln_ratio, 0) < ?");
+    expect(filter.sql).toContain("COALESCE(dr_r.ln_ratio, 0) < ?");
     expect(filter.params).toEqual([4, 2, 8, DEFAULT_AXIS_THRESHOLDS.ln]);
   });
 

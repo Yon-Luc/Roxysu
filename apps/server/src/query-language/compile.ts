@@ -1,4 +1,5 @@
 import { expandReworkDanMatch, isShapeLabel } from "@roxysu/mania-difficulty";
+import { normalizeOsuRuleset } from "@roxysu/db/ruleset";
 import { scoreMissCountSql } from "@roxysu/db/score-statistics";
 import type { AstNode, FieldTerm } from "./ast";
 import {
@@ -19,26 +20,67 @@ import {
   scoreRowGradeSql,
 } from "./scoreGrade";
 
+export type QueryRelations = {
+  mastery: boolean;
+  retry: boolean;
+  dan: boolean;
+  pattern: boolean;
+};
+
 export type CompiledQuery = {
-  /** SQL boolean expression referencing aliases: b, m, ps, rs */
+  /** SQL boolean expression. Aliases: b, m, rs, dr_r, pa. See relationsInSql. */
   sql: string;
   params: unknown[];
+  /** Joins the SQL names. Callers that splice `sql` must include these. */
+  relations: QueryRelations;
 };
+
+export function emptyRelations(): QueryRelations {
+  return { mastery: false, retry: false, dan: false, pattern: false };
+}
+
+/** Relations named by compiled SQL. User values are bound, so alias dots are ours. */
+export function relationsInSql(sql: string): QueryRelations {
+  return {
+    mastery: /\bm\./.test(sql),
+    retry: /\brs\./.test(sql),
+    dan: /\bdr_r\./.test(sql),
+    pattern: /\bpa\./.test(sql),
+  };
+}
+
+export type AxisNullPolicy = "exclude" | "rice";
+
+/**
+ * Rice / LN / FLN predicate on an ln_ratio column.
+ * `exclude` drops nulls. `rice` treats null as 0, so it falls in rice.
+ */
+export function axisLnSql(
+  axis: "rc" | "ln" | "fln",
+  column: string,
+  thresholds: AxisThresholds,
+  push: (value: unknown) => string,
+  nulls: AxisNullPolicy,
+): string {
+  const value = nulls === "rice" ? `COALESCE(${column}, 0)` : column;
+  const present = nulls === "exclude" ? `${column} IS NOT NULL AND ` : "";
+  if (axis === "fln") {
+    return `(${present}${value} >= ${push(thresholds.fln)})`;
+  }
+  if (axis === "ln") {
+    return `(${present}${value} >= ${push(thresholds.ln)} AND ${value} < ${push(thresholds.fln)})`;
+  }
+  return `(${present}${value} < ${push(thresholds.ln)})`;
+}
 
 function likePattern(value: string, prefix?: boolean): string {
   const escaped = value.replace(/%/g, "\\%").replace(/_/g, "\\_");
   return prefix ? `${escaped}%` : `%${escaped}%`;
 }
 
-/** User-facing mode tokens that are not the stored ruleset short name. */
-const MODE_ALIASES: Record<string, string> = {
-  catch: "fruits",
-  ctb: "fruits",
-};
-
 function normalizeMode(raw: string): string {
   const key = raw.trim().toLowerCase();
-  return MODE_ALIASES[key] ?? key;
+  return normalizeOsuRuleset(key) ?? key;
 }
 
 /** Dan tier labels end with a space + digit (e.g. "Regular 1", "LN 10"). */
@@ -278,15 +320,8 @@ function compileTerm(
         )
       )`;
     }
-    case "axis": {
-      if (term.value === "fln") {
-        return `(dr_r.ln_ratio IS NOT NULL AND dr_r.ln_ratio >= ${push(thresholds.fln)})`;
-      }
-      if (term.value === "ln") {
-        return `(dr_r.ln_ratio IS NOT NULL AND dr_r.ln_ratio >= ${push(thresholds.ln)} AND dr_r.ln_ratio < ${push(thresholds.fln)})`;
-      }
-      return `(dr_r.ln_ratio IS NOT NULL AND dr_r.ln_ratio < ${push(thresholds.ln)})`;
-    }
+    case "axis":
+      return axisLnSql(term.value, "dr_r.ln_ratio", thresholds, push, "exclude");
     case "grade": {
       const userFilter = (alias: string) => {
         if (usernames != null && usernames.length === 1) {
@@ -519,5 +554,6 @@ export function compileQuery(
     }
   }
 
-  return { sql: compileNode(folded), params };
+  const sql = compileNode(folded);
+  return { sql, params, relations: relationsInSql(sql) };
 }

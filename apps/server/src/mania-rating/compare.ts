@@ -12,6 +12,7 @@ import { getVersion, usesImportedRating } from "./registry";
 import {
   BEATMAP_SET_JOIN,
   beatmapFilterWhere,
+  relationJoins,
 } from "../query-language/sqlFragments";
 import {
   buildRatingLabAnalyseHtml,
@@ -286,10 +287,21 @@ function asBindings(params: unknown[]): SqlBinding[] {
   return params as SqlBinding[];
 }
 
-function resolveFilterSql(query: string): { sql: string; params: SqlBinding[] } {
+function resolveFilterSql(query: string): {
+  sql: string;
+  params: SqlBinding[];
+  joins: string;
+} {
   const ast = parseQuery(query);
   const compiled = compileQuery(ast);
-  return { sql: compiled.sql, params: asBindings(compiled.params) };
+  return {
+    sql: compiled.sql,
+    params: asBindings(compiled.params),
+    joins: relationJoins(compiled.relations, {
+      usernames: null,
+      gamemode: null,
+    }),
+  };
 }
 
 function escapeLike(value: string): string {
@@ -357,6 +369,7 @@ function fetchCompareRows(
   db: Db,
   filterSql: string,
   params: SqlBinding[],
+  joins: string,
   baselineVersionId: string,
   experimentVersionId: string,
   limit: number,
@@ -404,6 +417,7 @@ function fetchCompareRows(
       exp.error AS exp_error
     FROM beatmaps b
     ${BEATMAP_SET_JOIN}
+    ${joins}
     LEFT JOIN beatmap_mania_ratings base
       ON base.beatmap_id = b.id AND base.version_id = ?
     LEFT JOIN beatmap_mania_ratings exp
@@ -428,6 +442,7 @@ function countCompareRows(
   db: Db,
   filterSql: string,
   params: SqlBinding[],
+  joins: string,
   name?: string,
 ): number {
   const queryParams = [...params];
@@ -438,7 +453,7 @@ function countCompareRows(
   );
   const row = db.$client
     .query(
-      `SELECT COUNT(*) AS n FROM beatmaps b ${BEATMAP_SET_JOIN} ${where}`,
+      `SELECT COUNT(*) AS n FROM beatmaps b ${BEATMAP_SET_JOIN} ${joins} ${where}`,
     )
     .get(...queryParams) as { n: number } | null;
   return Number(row?.n ?? 0);
@@ -501,8 +516,8 @@ export async function compareManiaRatings(
   const order = options.order ?? "asc";
   const name = options.name?.trim() || undefined;
 
-  const { sql, params } = resolveFilterSql(query);
-  const total = countCompareRows(db, sql, params, name);
+  const { sql, params, joins } = resolveFilterSql(query);
+  const total = countCompareRows(db, sql, params, joins, name);
 
   let computedThisRequest = { baseline: 0, experiment: 0 };
 
@@ -526,6 +541,7 @@ export async function compareManiaRatings(
     db,
     sql,
     params,
+    joins,
     baselineVersionId,
     experimentVersionId,
     pageSize,
@@ -576,14 +592,15 @@ function loadAllCompareRowsForExport(
   const order = options.order ?? "asc";
   const name = options.name?.trim() || undefined;
 
-  const { sql, params } = resolveFilterSql(query);
-  const total = countCompareRows(db, sql, params, name);
+  const { sql, params, joins } = resolveFilterSql(query);
+  const total = countCompareRows(db, sql, params, joins, name);
   if (total === 0) return [];
 
   const rows = fetchCompareRows(
     db,
     sql,
     params,
+    joins,
     baselineVersionId,
     experimentVersionId,
     total,
@@ -667,7 +684,7 @@ export async function summarizeManiaRatings(
 ): Promise<CompareSummary> {
   const query = options.query.trim();
   const ppAccuracy = parsePpAccuracyParam(options.ppAccuracy);
-  const { sql, params } = resolveFilterSql(query);
+  const { sql, params, joins } = resolveFilterSql(query);
 
   if (options.ensureCompute !== false) {
     const preview = searchBeatmaps(db, query, {
@@ -683,6 +700,7 @@ export async function summarizeManiaRatings(
     db,
     sql,
     params,
+    joins,
     options.baselineVersionId,
     options.experimentVersionId,
     15_000,

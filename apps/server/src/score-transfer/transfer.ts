@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -12,10 +11,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { and, asc, eq, gt, gte, inArray, lte, type SQL } from "drizzle-orm";
 import { beatmaps, scores } from "@roxysu/db/schema";
 import { defaultDbPath } from "@roxysu/db/path";
+import {
+  isBunRuntime,
+  parseResultLine,
+  realmReaderDir,
+  spawnRealmReaderCli,
+} from "../shared/realmCli";
+export { armProcessTimeout } from "../shared/realmCli";
 import type { Db } from "@roxysu/db/types";
 import {
   resolveScoresUsernames,
@@ -108,17 +114,6 @@ export type TransferPreview = {
 export type TransferWriteResult =
   | { ok: true; added: number; skipped: number; backupPath: string; scoreIds: string[] }
   | { ok: false; error: string; code: "locked" | "schema_mismatch" | "in_flight" | "other" };
-
-function isBunRuntime(): boolean {
-  return typeof (process.versions as { bun?: string }).bun === "string";
-}
-
-function realmReaderDir(): string {
-  const fromEnv = process.env.ROXYSU_REALM_READER_DIR?.trim();
-  if (fromEnv) return fromEnv;
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "../../../realm-reader");
-}
 
 function toMs(value: Date | number | null | undefined): number {
   if (value instanceof Date) return value.getTime();
@@ -517,16 +512,10 @@ function toWritePayload(rows: ScoreTransferRow[]) {
 }
 
 function parseCliResult(stdout: string): TransferWriteResult {
-  const line = stdout
-    .split("\n")
-    .map((l) => l.trim())
-    .find((l) => l.startsWith("RESULT "));
-  if (!line) return { ok: false, error: "Score write produced no result", code: "other" };
-  const parsed = JSON.parse(line.slice("RESULT ".length)) as TransferWriteResult & {
-    ok: boolean;
-    error?: string;
-    code?: string;
-  };
+  const parsed = parseResultLine(stdout) as
+    | (TransferWriteResult & { ok: boolean; error?: string; code?: string })
+    | null;
+  if (!parsed) return { ok: false, error: "Score write produced no result", code: "other" };
   if (!parsed.ok) {
     return {
       ok: false,
@@ -537,66 +526,15 @@ function parseCliResult(stdout: string): TransferWriteResult {
   return parsed;
 }
 
-/** Clears the timer. `onTimeout` runs once if the timer fires first. */
-export function armProcessTimeout(
-  kill: () => void,
-  timeoutMs: number,
-  onTimeout: () => void,
-): () => void {
-  let settled = false;
-  const timer = setTimeout(() => {
-    if (settled) return;
-    settled = true;
-    kill();
-    onTimeout();
-  }, timeoutMs);
-  return () => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-  };
-}
-
-function runWriteCli(payloadPath: string): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      "npx",
-      ["tsx", "src/write-score-transfer-once.ts", payloadPath],
-      {
-        cwd: realmReaderDir(),
-        env: { ...process.env, DB_PATH: process.env.DB_PATH ?? defaultDbPath() },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let stdout = "";
-    let stderr = "";
-    let settled = false;
-    const finish = (fn: () => void) => {
-      if (settled) return;
-      settled = true;
-      clear();
-      fn();
-    };
-    const clear = armProcessTimeout(
-      () => {
-        child.kill("SIGKILL");
-      },
-      WRITE_CLI_TIMEOUT_MS,
-      () => finish(() => reject(new Error("Score write timed out"))),
-    );
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on("error", (err) => finish(() => reject(err)));
-    child.on("close", (code) => {
-      finish(() => resolve({ stdout, stderr, exitCode: code ?? 1 }));
-    });
-  });
+function runWriteCli(payloadPath: string) {
+  return spawnRealmReaderCli(
+    "src/write-score-transfer-once.ts",
+    [payloadPath],
+    {
+      timeoutMs: WRITE_CLI_TIMEOUT_MS,
+      timeoutMessage: "Score write timed out",
+    },
+  );
 }
 
 export async function commitScoreTransfer(

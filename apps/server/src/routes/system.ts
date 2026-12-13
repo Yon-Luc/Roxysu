@@ -22,8 +22,6 @@ import { resolveHubBaseUrl } from "../hubUrl";
 import { localParityAccess } from "../mania-parity/access";
 import { toIso } from "../shared/serialize";
 
-export { SYNC_PAUSE_WHEN_UNFOCUSED_KEY, SYNC_UI_FOCUSED_KEY };
-
 const HUB_OAUTH_DONE_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>

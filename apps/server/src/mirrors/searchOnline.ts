@@ -20,7 +20,9 @@ import {
   normalizeMirrorSearchResult,
   type MirrorSearchParams,
   type OnlineBeatmapSet,
+  MIRROR_PAGE_CAPACITY,
 } from "./search";
+export { MIRROR_PAGE_CAPACITY };
 import { MIRROR_USER_AGENT } from "./userAgent";
 import { hubResultToOnlineSets, tryFetchAllHubCachedIds, tryHubCachedSearch } from "./hubSearch";
 
@@ -42,8 +44,6 @@ export type MirrorSearchResult = {
 };
 
 const MIRROR_FETCH_TIMEOUT_MS = 20_000;
-/** Nerinyan / osu.direct / hinai typically return up to this many sets per page. */
-export const MIRROR_PAGE_CAPACITY = 100;
 /** Max raw mirror pages to scan while filling one UI page under post-filters. */
 const MAX_OVERFETCH_PAGES = 20;
 
@@ -135,15 +135,28 @@ async function fetchHinaiCountPage(
  * Pages that fail are returned as empty (rawCount=0, sets=[]) so the caller
  * can stop gracefully rather than throwing.
  */
+type MirrorPageBatchItem = {
+  rawCount: number;
+  sets: OnlineBeatmapSet[];
+  totalCount: number | null;
+  /** HTTP, timeout, or JSON failure. Not an empty catalogue page. */
+  failed?: boolean;
+};
+
 async function fetchMirrorPagesBatch(
   providerId: "nerinyan" | "osu.direct" | "hinai",
   baseParams: MirrorSearchParams,
   startPage: number,
   count: number,
-): Promise<Array<{ rawCount: number; sets: OnlineBeatmapSet[]; totalCount: number | null }>> {
+): Promise<MirrorPageBatchItem[]> {
   const fetches = Array.from({ length: count }, (_, i) =>
     fetchMirrorPage(providerId, { ...baseParams, page: startPage + i }).catch(
-      () => ({ rawCount: 0, sets: [] as OnlineBeatmapSet[], totalCount: null }),
+      (): MirrorPageBatchItem => ({
+        rawCount: 0,
+        sets: [],
+        totalCount: null,
+        failed: true,
+      }),
     ),
   );
   return Promise.all(fetches);
@@ -608,7 +621,14 @@ export async function collectMatchingOnlineBeatmapsets(
     for (let i = 0; i < batchResults.length; i++) {
       if (opts.shouldStop?.()) break;
 
-      const { rawCount, sets: pageSets } = batchResults[i];
+      const page = batchResults[i]!;
+      if (page.failed) {
+        // A failed page is not the end of the catalogue. Flag the crawl as
+        // incomplete so download-all does not mark a prefix as finished.
+        hitPageCap = true;
+        break;
+      }
+      const { rawCount, sets: pageSets } = page;
       pagesScanned += 1;
       mirrorHasMore = mirrorPageSuggestsMore(rawCount);
 
@@ -648,7 +668,7 @@ export async function collectMatchingOnlineBeatmapsets(
   }
 
   if (hubSeed) {
-    // The crawl can end early (page fetch failures read as an empty page). If
+    // The crawl can end early. If
     // the union of ids is still smaller than what Hub says matches, the list is
     // demonstrably incomplete: flag the cap rather than present it as full.
     if (seen.size < hubSeed.total && !opts.shouldStop?.()) {

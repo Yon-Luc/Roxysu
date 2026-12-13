@@ -65,9 +65,9 @@ describe("hub tag taxonomy", () => {
     expect(all[0]!.tags).toContain("multi-mode");
   });
 
-  test("Community picker groups match the Hub store canonical copy", async () => {
-    const canonical = await import("@roxysu/db/hub");
-    expect([...HUB_MODE_TAGS]).toEqual([...canonical.HUB_MODE_TAGS]);
-    expect(HUB_TAG_GROUPS_BY_MODE).toEqual(canonical.HUB_TAG_GROUPS_BY_MODE);
+  test("retired mania tags stay valid and are not offered in the picker", async () => {
+    const { isValidHubTag } = await import("@roxysu/db/hub/tags");
+    expect(isValidHubTag("minijack")).toBe(true);
+    expect((HUB_TAGS as readonly string[]).includes("minijack")).toBe(false);
   });
 });

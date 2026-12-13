@@ -10,8 +10,6 @@ export {
   QueryParseError,
   toStructuredQuery,
 };
-export { astUsesDanRating } from "./astUsesDan";
-export { astUsesPatternAnalysis } from "./astUsesPattern";
 export { astUsesRetry } from "./astUsesRetry";
 export {
   searchBeatmaps,

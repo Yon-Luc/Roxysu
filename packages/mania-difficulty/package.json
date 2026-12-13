@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./algorithm": "./src/algorithm.ts",
     "./dans": "./src/dans.ts",
     "./skills": "./src/skills.ts",
     "./skill-profile": "./src/skillProfile.ts",

@@ -5,6 +5,7 @@ import {
   SCORES_GAMEMODE_AUTO,
   SCORES_GAMEMODE_FILTER_KEY,
 } from "@roxysu/db/settings-keys";
+import { normalizeScoreRuleset } from "@roxysu/db/ruleset";
 import { desc, eq, sql, type SQL } from "drizzle-orm";
 
 import {
@@ -40,18 +41,6 @@ export const SCORE_GAMEMODE_META: Record<
   bms: { label: "BMS", shortLabel: "bms" },
 };
 
-const ALIASES: Record<string, ScoreGamemodeId> = {
-  osu: "osu",
-  std: "osu",
-  standard: "osu",
-  taiko: "taiko",
-  fruits: "fruits",
-  catch: "fruits",
-  ctb: "fruits",
-  mania: "mania",
-  bms: "bms",
-};
-
 export function isScoreGamemodeId(value: string): value is ScoreGamemodeId {
   return (SCORE_GAMEMODE_IDS as readonly string[]).includes(value);
 }
@@ -60,9 +49,8 @@ export function isScoreGamemodeId(value: string): value is ScoreGamemodeId {
 export function normalizeScoreGamemodeId(
   raw: string | null | undefined,
 ): ScoreGamemodeId | null {
-  const key = raw?.trim().toLowerCase() ?? "";
-  if (!key) return null;
-  return ALIASES[key] ?? null;
+  const mode = normalizeScoreRuleset(raw);
+  return mode != null && isScoreGamemodeId(mode) ? mode : null;
 }
 
 /**

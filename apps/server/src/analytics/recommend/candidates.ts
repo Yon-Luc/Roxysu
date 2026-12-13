@@ -1,5 +1,18 @@
 import type { Db } from "@roxysu/db/types";
-import { REWORK_ALGORITHM } from "../../map-analysis/reworkEstimator";
+import { axisLnSql } from "../../query-language/compile";
+import type { QueryRelations } from "../../query-language/compile";
+
+export type { QueryRelations };
+import {
+  BEATMAP_SET_JOIN,
+  DAN_RATINGS_JOIN,
+  MASTERY_JOIN,
+  relationJoins,
+} from "../../query-language/sqlFragments";
+import {
+  resolveScoresGamemodeSync,
+} from "../scoreGamemode";
+import { resolveScoresUsernamesSync } from "../scoreUsername";
 import {
   DEFAULT_AXIS_THRESHOLDS,
   type AxisThresholds,
@@ -31,7 +44,7 @@ export type CandidateRow = {
 };
 
 export function countMissingReworkDan(db: Db, keyCount?: number): number {
-  const params: Array<string | number> = [REWORK_ALGORITHM];
+  const params: Array<string | number> = [];
   let keySql = "";
   if (keyCount != null) {
     keySql = `AND b.circle_size = ?`;
@@ -42,17 +55,16 @@ export function countMissingReworkDan(db: Db, keyCount?: number): number {
       `
       SELECT COUNT(*) AS n
       FROM beatmaps b
-      LEFT JOIN beatmap_dan_ratings dr
-        ON dr.beatmap_id = b.id AND dr.algorithm = ?
+      ${DAN_RATINGS_JOIN}
       WHERE b.hidden = 0
         AND b.ruleset_short_name = 'mania'
         ${keySql}
         AND (
-          dr.beatmap_id IS NULL
+          dr_r.beatmap_id IS NULL
           OR (
             b.hash IS NOT NULL
-            AND dr.beatmap_hash IS NOT NULL
-            AND dr.beatmap_hash != b.hash
+            AND dr_r.beatmap_hash IS NOT NULL
+            AND dr_r.beatmap_hash != b.hash
           )
         )
     `,
@@ -79,17 +91,12 @@ export function buildBaseKeymodeFilter(
   const parts = [
     `LOWER(COALESCE(b.ruleset_short_name, '')) = 'mania'`,
     `b.circle_size = ${push(keyCount)}`,
-    `dr.sunny_star IS NOT NULL`,
-    `dr.sunny_star BETWEEN ${push(minRework)} AND ${push(maxRework)}`,
+    `dr_r.sunny_star IS NOT NULL`,
+    `dr_r.sunny_star BETWEEN ${push(minRework)} AND ${push(maxRework)}`,
   ];
 
-  if (axis === "fln") {
-    parts.push(`COALESCE(dr.ln_ratio, 0) >= ${push(thresholds.fln)}`);
-  } else if (axis === "ln") {
-    parts.push(`COALESCE(dr.ln_ratio, 0) >= ${push(thresholds.ln)}`);
-    parts.push(`COALESCE(dr.ln_ratio, 0) < ${push(thresholds.fln)}`);
-  } else if (axis === "rc") {
-    parts.push(`COALESCE(dr.ln_ratio, 0) < ${push(thresholds.ln)}`);
+  if (axis != null) {
+    parts.push(axisLnSql(axis, "dr_r.ln_ratio", thresholds, push, "rice"));
   }
 
   if (overlaySql) {
@@ -100,15 +107,39 @@ export function buildBaseKeymodeFilter(
   return { sql: parts.join(" AND "), params };
 }
 
+export type CandidateOverlay = {
+  sql: string | null;
+  params: unknown[];
+  relations: QueryRelations;
+};
+
+const CANDIDATE_RELATIONS: QueryRelations = {
+  mastery: true,
+  retry: false,
+  dan: true,
+  pattern: false,
+};
+
 export function loadCandidates(
   db: Db,
   filterSql: string,
   filterParams: unknown[],
   excludeIds: string[],
   limit: number,
+  relations: QueryRelations = CANDIDATE_RELATIONS,
 ): CandidateRow[] {
+  const extraJoins = relationJoins(
+    {
+      mastery: false,
+      dan: false,
+      retry: relations.retry,
+      pattern: relations.pattern,
+    },
+    {
+    usernames: resolveScoresUsernamesSync(db),
+    gamemode: resolveScoresGamemodeSync(db),
+  });
   const bind: Array<string | number | bigint | boolean | null> = [
-    REWORK_ALGORITHM,
     ...(filterParams as Array<string | number | bigint | boolean | null>),
   ];
   let excludeSql = "";
@@ -139,15 +170,15 @@ export function loadCandidates(
       m.best_misses AS bestMisses,
       m.last_played_at AS lastPlayedAt,
       m.level AS masteryLevel,
-      dr.est_diff AS reworkEstDiff,
-      dr.sunny_star AS reworkStar,
-      dr.ln_ratio AS lnRatio,
+      dr_r.est_diff AS reworkEstDiff,
+      dr_r.sunny_star AS reworkStar,
+      dr_r.ln_ratio AS lnRatio,
       CAST(b.circle_size AS INTEGER) AS keyCount
     FROM beatmaps b
-    LEFT JOIN mastery m ON m.beatmap_id = b.id
-    LEFT JOIN beatmap_sets bs ON bs.id = b.set_id
-    LEFT JOIN beatmap_dan_ratings dr
-      ON dr.beatmap_id = b.id AND dr.algorithm = ?
+    ${MASTERY_JOIN}
+    ${BEATMAP_SET_JOIN}
+    ${DAN_RATINGS_JOIN}
+    ${extraJoins}
     WHERE b.hidden = 0
       AND COALESCE(bs.delete_pending, 0) = 0
       AND (${filterSql})
@@ -181,16 +212,15 @@ export function countKeymodeWithRework(db: Db, keyCount: number): number {
       `
       SELECT COUNT(*) AS n
       FROM beatmaps b
-      JOIN beatmap_dan_ratings dr
-        ON dr.beatmap_id = b.id AND dr.algorithm = ?
-      LEFT JOIN beatmap_sets bs ON bs.id = b.set_id
+      ${DAN_RATINGS_JOIN}
+      ${BEATMAP_SET_JOIN}
       WHERE b.hidden = 0
         AND COALESCE(bs.delete_pending, 0) = 0
         AND LOWER(COALESCE(b.ruleset_short_name, '')) = 'mania'
         AND b.circle_size = ?
-        AND dr.sunny_star IS NOT NULL
+        AND dr_r.sunny_star IS NOT NULL
     `,
     )
-    .get(REWORK_ALGORITHM, keyCount) as { n: number } | null;
+    .get(keyCount) as { n: number } | null;
   return Number(row?.n ?? 0);
 }

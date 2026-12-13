@@ -74,7 +74,7 @@ export function useHubUrl(): string | null {
 }
 
 export function hubLoginUrl(
-  hubUrl: string | null,
+  hubUrl: string,
   opts: { client?: "desktop"; nonce?: string; challenge: string },
 ): string {
   const base = `${hubUrl.replace(/\/$/, "")}/auth/login`;
@@ -198,7 +198,7 @@ export async function prepareWebHubLoginChallenge(): Promise<string> {
 
 /** Redeem a one-time web OAuth handoff id for a JWT (hash callback). */
 export async function redeemHubHandoff(
-  hubUrl: string | null,
+  hubUrl: string,
   handoffId: string,
 ): Promise<string> {
   const verifier = sessionStorage.getItem(WEB_HANDOFF_VERIFIER_KEY);

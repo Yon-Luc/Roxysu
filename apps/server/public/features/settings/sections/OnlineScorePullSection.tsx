@@ -346,7 +346,7 @@ export function OnlineScorePullSection() {
   });
 
   useEffect(() => {
-    if (!previewMut.isPending || !jwt) return;
+    if (!previewMut.isPending || !jwt || !hubUrl) return;
     const timer = setInterval(() => {
       void fetch(
         `${hubUrl.replace(/\/$/, "")}/osu/scores/progress?ruleset=${ruleset}`,

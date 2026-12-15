@@ -1,6 +1,6 @@
 {
   "name": "Roxysu",
-  "version": "0.1.25",
+  "version": "0.1.26",
   "overrides": {
     "bun": "npm:bun-types"
   },

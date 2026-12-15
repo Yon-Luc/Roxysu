@@ -25,7 +25,7 @@
   overlayBin ? null,
 }: let
   pname = "roxysu";
-  version = "0.1.25";
+  version = "0.1.26";
   nodejs = nodejs_24;
 
   # Keep in sync with realm version in bun.lock / apps/realm-reader.

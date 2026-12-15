@@ -4,7 +4,7 @@ export class SchemaVersionMismatchError extends Error {
     readonly actual: number,
   ) {
     super(
-      `Realm schemaVersion mismatch: expected ${expected} (from osu-client.schema.json), got ${actual}. Re-run export-schema and update mappers.`,
+      `Realm schemaVersion mismatch: this build knows up to ${expected}, file is ${actual}. Re-export a pin for the file version before opening it.`,
     );
     this.name = "SchemaVersionMismatchError";
   }

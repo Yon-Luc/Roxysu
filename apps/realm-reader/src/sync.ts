@@ -19,7 +19,8 @@ import {
   type RulesetRow,
   type ScoreRow,
 } from "./map";
-import { loadOsuSchema } from "./schema";
+import { openMatchingRealm } from "./openRealm";
+import { isKnownSchemaVersion, newestSchemaVersion } from "./schema";
 import { platformDefaultOsuDataPath } from "./osu-paths";
 import { syncRealmCollectionsFromRealm } from "./syncRealmCollections";
 import { syncRealmSkinsFromRealm } from "./syncRealmSkins";
@@ -126,21 +127,18 @@ export type SyncResult = {
 };
 
 function openRealm(realmPath: string, db: Db): Realm {
-  const { schemaVersion, schema } = loadOsuSchema();
   try {
-    const realm = new Realm({
-      path: realmPath,
-      schema,
-      schemaVersion,
-      readOnly: true,
-    });
-    // Constructor enforces version equality, so a successful open means this
-    // build matches. Clear before the rest of the cycle so the notice drops
-    // immediately instead of waiting out a long import.
+    const realm = openMatchingRealm(realmPath, { readOnly: true });
+    // A successful open means the file matches a bundled pin. Clear before the
+    // rest of the cycle so the notice drops immediately instead of waiting
+    // out a long import.
     clearSchemaOutdated(db);
     return realm;
   } catch (err) {
-    const mismatch = toSchemaVersionMismatchError(err);
+    const mismatch =
+      err instanceof SchemaVersionMismatchError
+        ? err
+        : toSchemaVersionMismatchError(err);
     if (mismatch) throw mismatch;
     if (isLockError(err)) {
       throw new RealmLockedError(
@@ -152,10 +150,9 @@ function openRealm(realmPath: string, db: Db): Realm {
 }
 
 function assertSchemaVersion(realm: Realm) {
-  const expected = loadOsuSchema().schemaVersion;
   const actual = realm.schemaVersion;
-  if (actual !== expected) {
-    throw new SchemaVersionMismatchError(expected, actual);
+  if (!isKnownSchemaVersion(actual)) {
+    throw new SchemaVersionMismatchError(newestSchemaVersion(), actual);
   }
   return actual;
 }

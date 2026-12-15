@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -314,10 +315,14 @@ async function main() {
   );
 
   log("copying realm schema");
-  cpSync(
-    path.join(repoRoot, "apps/realm-reader/schemas/osu-client.schema.json"),
-    path.join(stageDir, "realm-reader/schemas/osu-client.schema.json"),
-  );
+  const schemaDir = path.join(repoRoot, "apps/realm-reader/schemas");
+  for (const name of readdirSync(schemaDir)) {
+    if (!/^osu-client\.schema(\.\d+)?\.json$/.test(name)) continue;
+    cpSync(
+      path.join(schemaDir, name),
+      path.join(stageDir, "realm-reader/schemas", name),
+    );
+  }
 
   await bundleEntry({
     entry: path.join(repoRoot, "apps/server/src/index.node.ts"),

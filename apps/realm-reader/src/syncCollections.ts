@@ -7,7 +7,8 @@ import {
 } from "@roxysu/collection-sync";
 import { backupThenOpenForWrite } from "./backupBeforeWrite";
 import Realm from "realm";
-import { loadOsuSchema } from "./schema";
+import { openMatchingRealm } from "./openRealm";
+import { isKnownSchemaVersion, newestSchemaVersion } from "./schema";
 import {
   RealmLockedError,
   SchemaVersionMismatchError,
@@ -50,16 +51,13 @@ function realmUuid(id: string): Realm.BSON.UUID {
 }
 
 function openRealmForWrite(realmPath: string): Realm {
-  const { schemaVersion, schema } = loadOsuSchema();
   try {
-    return new Realm({
-      path: realmPath,
-      schema,
-      schemaVersion,
-      readOnly: false,
-    });
+    return openMatchingRealm(realmPath, { readOnly: false });
   } catch (err) {
-    const mismatch = toSchemaVersionMismatchError(err);
+    const mismatch =
+      err instanceof SchemaVersionMismatchError
+        ? err
+        : toSchemaVersionMismatchError(err);
     if (mismatch) throw mismatch;
     if (isLockError(err)) {
       throw new RealmLockedError(
@@ -71,20 +69,13 @@ function openRealmForWrite(realmPath: string): Realm {
 }
 
 function openRealmReadOnly(realmPath: string): Realm {
-  const { schemaVersion, schema } = loadOsuSchema();
-  return new Realm({
-    path: realmPath,
-    schema,
-    schemaVersion,
-    readOnly: true,
-  });
+  return openMatchingRealm(realmPath, { readOnly: true });
 }
 
 function assertSchemaVersion(realm: Realm): void {
-  const expected = loadOsuSchema().schemaVersion;
   const actual = realm.schemaVersion;
-  if (actual !== expected) {
-    throw new SchemaVersionMismatchError(expected, actual);
+  if (!isKnownSchemaVersion(actual)) {
+    throw new SchemaVersionMismatchError(newestSchemaVersion(), actual);
   }
 }
 

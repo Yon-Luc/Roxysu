@@ -1,7 +1,7 @@
 {
-  "exportedAt": "2026-09-26T19:20:59.330Z",
+  "exportedAt": "2026-12-15T21:50:56.317Z",
   "realmPath": "<osu-data>/client.realm",
-  "schemaVersion": 52,
+  "schemaVersion": 53,
   "schema": [
     {
       "name": "Beatmap",
@@ -373,6 +373,12 @@
           "optional": false,
           "indexed": false,
           "mapTo": "Protected"
+        },
+        "OnlineOffset": {
+          "type": "int",
+          "optional": false,
+          "indexed": false,
+          "mapTo": "OnlineOffset"
         }
       }
     },

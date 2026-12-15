@@ -2,7 +2,8 @@ import { backupThenOpenForWrite } from "./backupBeforeWrite";
 import { imports, scores, eq, desc, type Db } from "@roxysu/db/client.node";
 import Realm from "realm";
 import { mapScore } from "./map";
-import { loadOsuSchema } from "./schema";
+import { openMatchingRealm } from "./openRealm";
+import { isKnownSchemaVersion, newestSchemaVersion } from "./schema";
 import {
   FINGERPRINT_MS,
   classifyTransferScore,
@@ -77,11 +78,13 @@ function isLockError(err: unknown): boolean {
 }
 
 function openRealmForWrite(realmPath: string): Realm {
-  const { schemaVersion, schema } = loadOsuSchema();
   try {
-    return new Realm({ path: realmPath, schema, schemaVersion, readOnly: false });
+    return openMatchingRealm(realmPath, { readOnly: false });
   } catch (err) {
-    const mismatch = toSchemaVersionMismatchError(err);
+    const mismatch =
+      err instanceof SchemaVersionMismatchError
+        ? err
+        : toSchemaVersionMismatchError(err);
     if (mismatch) throw mismatch;
     if (isLockError(err)) {
       throw new RealmLockedError(err instanceof Error ? err.message : String(err));
@@ -182,9 +185,11 @@ export function runScoreTransferWrite(
     const opened = backupThenOpenForWrite(realmPath, dbPath, {
       openForWrite: openRealmForWrite,
       assertSchema: (probe) => {
-        const expected = loadOsuSchema().schemaVersion;
-        if (probe.schemaVersion !== expected) {
-          throw new SchemaVersionMismatchError(expected, probe.schemaVersion);
+        if (!isKnownSchemaVersion(probe.schemaVersion)) {
+          throw new SchemaVersionMismatchError(
+            newestSchemaVersion(),
+            probe.schemaVersion,
+          );
         }
       },
     });

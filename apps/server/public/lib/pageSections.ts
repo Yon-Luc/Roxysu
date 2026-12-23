@@ -21,6 +21,21 @@ export const PAGE_SECTIONS: PageSectionDef[] = [
     keywords: ["settings", "realm", "osu path", "data path", "client.realm"],
   },
   {
+    id: "beatmaps-download-folder",
+    to: "/settings",
+    pageLabel: "Settings",
+    label: "Download folder",
+    keywords: [
+      "settings",
+      "download",
+      "beatmaps",
+      "osz",
+      "folder",
+      "path",
+      "songs",
+    ],
+  },
+  {
     id: "in-game-overlay",
     to: "/settings",
     pageLabel: "Settings",

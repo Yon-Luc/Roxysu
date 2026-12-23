@@ -367,6 +367,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** True while a batch, single-save, or Open in osu! is in flight. */
+export function isMirrorDownloadBusy(): boolean {
+  return (
+    job.running ||
+    openingInProgress ||
+    savingInProgress ||
+    job.status === "running" ||
+    job.status === "stopping"
+  );
+}
+
 export function getMirrorBatchJobState(): MirrorBatchJobState {
   if (!job.running) {
     if (!didIdleReconcile) {

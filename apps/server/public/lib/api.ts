@@ -878,6 +878,7 @@ export async function patchSettings(body: {
   scoresUsernameFilter?: string | string[];
   scoresGamemodeFilter?: string;
   osuDataPath?: string | null;
+  beatmapsDownloadPath?: string | null;
   overlayHostUrl?: string | null;
   overlayOutput?: string | null;
   overlayEnabled?: boolean;

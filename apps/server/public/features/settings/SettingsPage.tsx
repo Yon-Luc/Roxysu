@@ -11,6 +11,7 @@ import { useScrollToPageSection } from "../../lib/pageSections";
 import { isDesktopShell } from "../../lib/desktop";
 import { useAppDict, t } from "../../lib/i18n";
 import { OsuDataFolderSection } from "./sections/OsuDataFolderSection";
+import { BeatmapsDownloadFolderSection } from "./sections/BeatmapsDownloadFolderSection";
 import { OverlayHostSection } from "./sections/OverlayHostSection";
 import { TosuLiveMapSection } from "./sections/TosuLiveMapSection";
 import { ScoreUsernameSection } from "./sections/ScoreUsernameSection";
@@ -63,6 +64,7 @@ function SettingsTabPanels({
       return (
         <>
           <OsuDataFolderSection data={data} />
+          <BeatmapsDownloadFolderSection data={data} />
           <LiveSyncSection data={data} />
           <OnlineScorePullSection />
           <BmsSyncSection />

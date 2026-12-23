@@ -48,6 +48,7 @@ const PAGE_LABEL_KEYS: Record<string, keyof Dictionary["app"]["nav"]> = {
 const SETTINGS_SECTION_KEYS: Record<string, keyof Dictionary["app"]["settings"]> =
   {
     "osu-lazer-data-folder": "lazerDataFolder",
+    "beatmaps-download-folder": "beatmapsDownloadFolder",
     "in-game-overlay": "overlayHost",
     "tosu-live-map": "tosuLiveMap",
     "score-username": "scoreUsername",

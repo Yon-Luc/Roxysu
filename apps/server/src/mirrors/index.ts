@@ -73,14 +73,21 @@ export {
 } from "./beatmapInfo";
 export {
   BEATMAPS_DOWNLOAD_DIR_ENV,
+  BEATMAPS_DOWNLOAD_DIR_SETTING_KEY,
   beatmapSetArchiveFilename,
+  buildResolvedBeatmapsDownloadDir,
   ensureBeatmapsDownloadDir,
   listOszArchivesInDir,
   probeBeatmapsDownloadDir,
   resolveBeatmapsDownloadDir,
+  setCachedBeatmapsDownloadOverride,
+  validateBeatmapsDownloadDir,
+  type BeatmapsDownloadPathSource,
+  type ResolvedBeatmapsDownloadDir,
 } from "./downloadDir";
 export {
   getMirrorBatchJobState,
+  isMirrorDownloadBusy,
   startMirrorBatchJob,
   stopMirrorBatchJob,
   clearStuckMirrorBatchLocks,

@@ -1,5 +1,5 @@
 ---
-last_verified: 2026-10
+last_verified: 2026-12
 confidence: verified
 touches:
   - apps/server/src/routes/mirrors.ts
@@ -8,6 +8,9 @@ touches:
   - apps/server/src/mirrors/onlineQuery.ts
   - apps/server/src/mirrors/searchOnline.ts
   - apps/server/src/mirrors/ownership.ts
+  - apps/server/src/mirrors/downloadDir.ts
+  - apps/server/src/routes/settings.ts
+  - apps/server/public/features/settings/sections/BeatmapsDownloadFolderSection.tsx
   - apps/server/public/lib/api.ts
   - apps/server/src/mirrors/hubSearch.ts
   - apps/server/src/mirrors/onlineQuery.ts
@@ -43,12 +46,15 @@ Fetch beatmap sets via configured mirrors (hinai / nerinyan / osu.direct) from t
 13. A truncated Hub dump is never reported as the full match set. When Hub's own `GET /search/all` cap truncates the dump (`truncatedBy: "hub-max"`), `collectMatchingOnlineBeatmapsets` keeps the dump's sets and continues the live mirror crawl for the remainder, deduping by set id. A hub-max seed of at least one full mirror page (`MIRROR_PAGE_CAPACITY`) seeks to `floor(seen / 100)` only after the previous page is a non-empty subset of the seed; if that check fails, `hitPageCap` is set and the crawl does not walk from page 0. Seeds under 100 ids still start at page 0. `request-max` does not seek or crawl. If the union is still smaller than Hub's reported total, or the crawl hits its page cap, `hitPageCap` is set and the UI shows the safety-cap marker. A caller-imposed page cap (`request-max`) or a cancelled job (`stop`) does not trigger the crawl and stays flagged as capped.
 14. `setIds` in one batch download (`POST /mirrors/batch/start`, mode `setIds`) and in one ownership diff (`POST /mirrors/ownership/diff`) are limited to `MAX_OWNERSHIP_DIFF_IDS` (20,000). The batch route returns 400 before a job starts; `startMirrorBatchJob` enforces the same limit for in-process callers.
 15. `GET /mirrors/owned-set-ids` is keyset-paginated: `?after=<onlineId>&limit=<n>` (default 20,000, max 50,000), ascending ids, response `{ setIds, nextAfter, version }`. `nextAfter` is null on the last page. The weak `ETag` is built from an SQLite aggregate (count, id sum, max id) plus the cursor window; a matching `If-None-Match` returns 304 so clients skip the re-download. Clients must walk `nextAfter` (`fetchOwnedSetIds()` in `apps/server/public/lib/api.ts` does). Libraries above the default page size no longer get every id in one response.
+16. Beatmaps download folder precedence is `BEATMAPS_DOWNLOAD_DIR` → Settings `paths.beatmaps_download` → default (`XDG_DOWNLOAD_DIR/beatmaps` or `~/Downloads/beatmaps`). Settings UI on Setup can set or clear the override. Changing the folder does not move existing `.osz` files; pending / sent-to-osu tracking lives in the folder. The override cannot change while a batch, single-save, or Open in osu! is running.
 
 ## Important symbols
 
 - `apps/server/src/routes/mirrors.ts`
 - `apps/server/src/mirrors/batchJob.ts` — page loop stops on `!hasMore`; idle dir reconcile once per idle period; single-save shares the batch lock
 - `apps/server/src/mirrors/downloadArchive.ts:downloadBeatmapsetArchiveToPath()` — multi-provider `.osz` fetch used by batch + single-save
+- `apps/server/src/mirrors/downloadDir.ts:resolveBeatmapsDownloadDir()` — env → Settings cache → default
+- `apps/server/public/features/settings/sections/BeatmapsDownloadFolderSection.tsx` — Setup override for the download folder
 - `apps/server/src/mirrors/openInOsu.ts:writeOsuImportScripts()` — fixed `import-into-osu.sh` / `.bat` plus `.roxysu-import-queue.txt` (one relative path per line; scripts loop the queue, they do not embed every map)
 - `apps/server/src/mirrors/batchJob.ts:stopMirrorBatchJob()`
 - `apps/server/src/mirrors/batchJob.ts` — `downloadingStartedAt`, `etaStartedAt`, `inFlight`; Stop aborts in-flight fetches
@@ -67,7 +73,8 @@ Fetch beatmap sets via configured mirrors (hinai / nerinyan / osu.direct) from t
 ## Dependencies
 
 - `features/hub/` — Hub search index URL via `resolveHubBaseUrl()` / `HUB_URL`; Community save starts `mode=setIds` for missing set ids
-- settings / path configuration for download targets (inferred — confirm when changing)
+- `features/mastery-settings/` — Settings Setup override for the beatmaps download folder
+- [business/path-resolution.md](../../business/path-resolution.md) — download-folder precedence
 
 ## Depended on by
 

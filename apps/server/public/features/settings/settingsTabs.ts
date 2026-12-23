@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS_TAB: SettingsTabId = "setup";
 /** Maps `?section=` / DOM section ids to the Settings tab that owns them. */
 export const SECTION_TO_TAB: Record<string, SettingsTabId> = {
   "osu-lazer-data-folder": "setup",
+  "beatmaps-download-folder": "setup",
   "live-sync": "setup",
   "online-score-pull": "setup",
   "bms-upload": "setup",
@@ -53,6 +54,7 @@ export const TAB_SECTIONS: Record<
 > = {
   setup: [
     { id: "osu-lazer-data-folder", labelKey: "lazerDataFolder" },
+    { id: "beatmaps-download-folder", labelKey: "beatmapsDownloadFolder" },
     { id: "live-sync", labelKey: "liveSync" },
     { id: "online-score-pull", labelKey: "onlineScorePull" },
     { id: "bms-upload", labelKey: "bmsUpload" },

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   rmSync,
   writeFileSync,
@@ -12,6 +13,10 @@ import { closeDb, ensureDb } from "@roxysu/db/client.bun";
 import type { Db } from "@roxysu/db/types";
 import { bindDb } from "../db-runtime";
 import { maniaRatingAllowedRoots, settingsRoutes } from "./settings";
+import {
+  BEATMAPS_DOWNLOAD_DIR_ENV,
+  setCachedBeatmapsDownloadOverride,
+} from "../mirrors/downloadDir";
 
 let db: Db;
 let tmpDir: string;
@@ -50,6 +55,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  setCachedBeatmapsDownloadOverride(null);
   try {
     closeDb(db);
   } catch {
@@ -215,5 +221,53 @@ describe("PATCH /settings overlay restart nonce (D-NEW-1)", () => {
     const second = (await patch({ overlayRestartHost: true })).body.overlay
       .restartAt;
     expect(second).toBeGreaterThan(first);
+  });
+});
+
+describe("PATCH /settings beatmaps download folder", () => {
+  test("saves an absolute folder, creates it, and reports settings as the source", async () => {
+    const dir = path.join(tmpDir, "custom-beatmaps");
+    const res = await patch({ beatmapsDownloadPath: dir });
+    expect(res.status).toBe(200);
+    expect(existsSync(dir)).toBe(true);
+    expect(res.body.paths.beatmapsDownload).toMatchObject({
+      beatmapsDownloadPath: dir,
+      resolvedBeatmapsDownloadPath: dir,
+      exists: true,
+    });
+    if (!process.env[BEATMAPS_DOWNLOAD_DIR_ENV]?.trim()) {
+      expect(res.body.paths.beatmapsDownload.source).toBe("settings");
+    }
+  });
+
+  test("rejects a relative folder without changing a previous override", async () => {
+    const before = await app.handle(new Request("http://localhost/api/settings/"));
+    const prev = (await before.json()).paths.beatmapsDownload.beatmapsDownloadPath;
+    const res = await patch({ beatmapsDownloadPath: "relative/maps" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Path must be absolute");
+    const after = await app.handle(new Request("http://localhost/api/settings/"));
+    expect(
+      (await after.json()).paths.beatmapsDownload.beatmapsDownloadPath,
+    ).toBe(prev);
+  });
+
+  test("an invalid download folder 400s without persisting overlay enable in the same body", async () => {
+    await patch({ overlayEnabled: false });
+    const res = await patch({
+      overlayEnabled: true,
+      beatmapsDownloadPath: "not-absolute",
+    });
+    expect(res.status).toBe(400);
+    expect((await getOverlay()).enabled).toBe(false);
+  });
+
+  test("null clears the override", async () => {
+    const res = await patch({ beatmapsDownloadPath: null });
+    expect(res.status).toBe(200);
+    expect(res.body.paths.beatmapsDownload.beatmapsDownloadPath).toBeNull();
+    if (!process.env[BEATMAPS_DOWNLOAD_DIR_ENV]?.trim()) {
+      expect(res.body.paths.beatmapsDownload.source).toBe("default");
+    }
   });
 });

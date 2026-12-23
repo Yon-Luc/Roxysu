@@ -70,6 +70,13 @@ import {
   setCachedOsuDataOverride,
   validateOsuDataPath,
 } from "../shared/osu-paths";
+import {
+  BEATMAPS_DOWNLOAD_DIR_SETTING_KEY,
+  buildResolvedBeatmapsDownloadDir,
+  setCachedBeatmapsDownloadOverride,
+  validateBeatmapsDownloadDir,
+} from "../mirrors/downloadDir";
+import { isMirrorDownloadBusy } from "../mirrors/batchJob";
 import { assertSafeExecutablePath } from "../executablePath";
 import { maniaRatingAllowedRoots } from "../mania-rating/allowedRoots";
 import { parseOverlayHostUrl, parseOverlayOutput } from "../overlayUrl";
@@ -101,6 +108,15 @@ async function readOsuDataOverride(db: Db): Promise<string | null> {
     .select()
     .from(settings)
     .where(eq(settings.key, OSU_DATA_PATH_SETTING_KEY))
+    .limit(1);
+  return row?.value?.trim() ? row.value.trim() : null;
+}
+
+async function readBeatmapsDownloadOverride(db: Db): Promise<string | null> {
+  const [row] = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, BEATMAPS_DOWNLOAD_DIR_SETTING_KEY))
     .limit(1);
   return row?.value?.trim() ? row.value.trim() : null;
 }
@@ -151,7 +167,11 @@ async function buildSettingsResponse(db: Db) {
     .where(eq(settings.key, SYNC_PAUSE_WHEN_UNFOCUSED_KEY))
     .limit(1);
   const osuOverride = await readOsuDataOverride(db);
-  const paths = buildResolvedOsuPaths(osuOverride);
+  const downloadOverride = await readBeatmapsDownloadOverride(db);
+  const paths = {
+    ...buildResolvedOsuPaths(osuOverride),
+    beatmapsDownload: buildResolvedBeatmapsDownloadDir(downloadOverride),
+  };
   const tosu = await readTosuSettings(db);
   const maniaRatingExecutables = await readAllExecutablePaths(db);
   const overlayHostUrl = await readOverlayHostUrl(db);
@@ -392,6 +412,11 @@ export const settingsRoutes = new Elysia({ prefix: "/settings" })
         | { kind: "clear" }
         | { kind: "set"; path: string }
         | undefined;
+      /** Cached beatmaps download-dir override action, applied after the commit. */
+      let downloadPathCacheAction:
+        | { kind: "clear" }
+        | { kind: "set"; path: string }
+        | undefined;
 
       if (body.scoresUsernameFilter !== undefined) {
         const next = normalizeScoresUsernameFilterInput(
@@ -457,6 +482,40 @@ export const settingsRoutes = new Elysia({ prefix: "/settings" })
             value: validated.path,
           });
           osuPathCacheAction = { kind: "set", path: validated.path };
+        }
+      }
+
+      if (body.beatmapsDownloadPath !== undefined) {
+        if (isMirrorDownloadBusy()) {
+          set.status = 409;
+          return {
+            error:
+              "Cannot change the download folder while a download or Open in osu! is running",
+          };
+        }
+        if (
+          body.beatmapsDownloadPath === null ||
+          body.beatmapsDownloadPath.trim() === ""
+        ) {
+          writes.push({
+            kind: "delete",
+            key: BEATMAPS_DOWNLOAD_DIR_SETTING_KEY,
+          });
+          downloadPathCacheAction = { kind: "clear" };
+        } else {
+          const validated = validateBeatmapsDownloadDir(
+            body.beatmapsDownloadPath,
+          );
+          if (!validated.ok) {
+            set.status = 400;
+            return { error: validated.error };
+          }
+          writes.push({
+            kind: "upsert",
+            key: BEATMAPS_DOWNLOAD_DIR_SETTING_KEY,
+            value: validated.path,
+          });
+          downloadPathCacheAction = { kind: "set", path: validated.path };
         }
       }
 
@@ -681,6 +740,12 @@ export const settingsRoutes = new Elysia({ prefix: "/settings" })
         setCachedOsuDataOverride(null);
       }
 
+      if (downloadPathCacheAction?.kind === "set") {
+        setCachedBeatmapsDownloadOverride(downloadPathCacheAction.path);
+      } else if (downloadPathCacheAction?.kind === "clear") {
+        setCachedBeatmapsDownloadOverride(null);
+      }
+
       if (tosuChanged) {
         await restartTosuAdapter(db);
       }
@@ -715,6 +780,10 @@ export const settingsRoutes = new Elysia({ prefix: "/settings" })
         scoresGamemodeFilter: t.Optional(t.String({ maxLength: 32 })),
         /** Absolute lazer data dir, or null/"" to clear the override. */
         osuDataPath: t.Optional(t.Union([t.String({ maxLength: PATH_MAX }), t.Null()])),
+        /** Absolute beatmaps download folder, or null/"" to clear the override. */
+        beatmapsDownloadPath: t.Optional(
+          t.Union([t.String({ maxLength: PATH_MAX }), t.Null()]),
+        ),
         /**
          * Full HUD URL for the desktop in-game overlay host, or null/"" to
          * reset to the default (#/overlay?bg=clear).

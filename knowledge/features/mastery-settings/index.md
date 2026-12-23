@@ -1,5 +1,5 @@
 ---
-last_verified: 2026-10
+last_verified: 2026-12
 confidence: verified
 touches:
   - apps/server/src/analytics/mastery
@@ -10,6 +10,8 @@ touches:
   - apps/server/public/features/settings/JobsBatchChrome.tsx
   - apps/server/public/features/settings/JobsOnboardingModal.tsx
   - apps/server/public/features/settings/sections/RecommendFocusSection.tsx
+  - apps/server/public/features/settings/sections/BeatmapsDownloadFolderSection.tsx
+  - apps/server/src/mirrors/downloadDir.ts
   - packages/db/src/settings-keys.ts
   - apps/server/src/map-analysis/memoryPressure.ts
   - apps/server/src/map-analysis/patternAnalysisJob.ts
@@ -34,7 +36,7 @@ and the list/detail UI must receive those fields — see
 
 ## Business rules
 
-1. Path resolution precedence: env → Settings → platform default (`packages/osu-paths`).
+1. Path resolution precedence: env → Settings → platform default (`packages/osu-paths` for lazer; `downloadDir.ts` for the beatmaps download folder). See [business/path-resolution.md](../../business/path-resolution.md).
 2. Rice / LN / FLN **classification** boundaries are user-configurable (defaults LN start 20%, FLN start 80%). LN start must be strictly less than FLN start. Keys: `recommend.ln_ratio_threshold`, `recommend.fln_ratio_threshold`.
 3. Classification thresholds affect recommend axes, skill estimates, stats skillset mix, and `axis:` query filters. They do **not** change Rework dan RC/LN **label table** selection (stays package constant 20%).
 4. Recommendation **focus** settings (clear-rate bands, target difficulty, tolerance, topPlays) live in `recommend.focus_settings` and are edited on the Customize tab. Clear-rate band edges are clamped to 80–100% (Accuracy max may be open-ended above 100% in storage). Defaults keep Push in a closed 90–95% band near that skill level.
@@ -46,7 +48,7 @@ Settings UI is tab-grouped on `/settings`:
 
 | Tab | Sections |
 |---|---|
-| Setup | osu!lazer data folder, live sync, in-game overlay, tosu / live map |
+| Setup | osu!lazer data folder, download folder, live sync, online score pull, BMS upload, score transfer, in-game overlay, tosu / live map |
 | Practice | score username, gamemode |
 | Customize | Rice / LN / FLN boundaries, recommendation focuses |
 | Appearance | appearance, difficulty display, preview skin, keybinds (columns + playback actions) |
@@ -87,6 +89,7 @@ Only the active tab’s panels mount. Jump chips and Command Palette deep-links 
 - `apps/server/public/features/settings/JobsOnboardingModal.tsx`
 - `apps/server/public/features/settings/sections/AxisThresholdsSection.tsx`
 - `apps/server/public/features/settings/settingsTabs.ts`
+- `apps/server/public/features/settings/sections/BeatmapsDownloadFolderSection.tsx`
 - `packages/db/src/settings-keys.ts` — `RECOMMEND_LN_RATIO_THRESHOLD_KEY`, `RECOMMEND_FLN_RATIO_THRESHOLD_KEY`, `JOBS_CALC_BUNDLE_APPLIED_VERSION_KEY`, `JOBS_ONBOARDING_COMPLETED_KEY`
 
 ## Dependencies
@@ -100,6 +103,8 @@ Only the active tab’s panels mount. Jump chips and Command Palette deep-links 
 - `features/rework-dan-recommendations/` — backfill job from Settings; axis classification
 - `features/sessions/` — 4K/7K recommend axes
 - `features/stats/` — skillset mix / skill bands
+- `features/download-mirrors/` — beatmaps download folder override
+- `features/map-marathon/` — fused `.osz` is written to the download folder
 
 ## Related knowledge
 

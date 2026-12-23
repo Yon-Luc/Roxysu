@@ -3,14 +3,14 @@
     "linux-resources": {
       "flake": false,
       "locked": {
-        "lastModified": 1797371769,
-        "narHash": "sha256-a7wbrzw52Q61Is4EDws69GTQHD9yGi9fG92dcRxQkQo=",
+        "lastModified": 1798053324,
+        "narHash": "sha256-Vjv0JlLCsCcKxjXMs5JRA57J172lqA9KI/bTUNyd2b0=",
         "type": "tarball",
-        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.26/Roxysu-0.1.26-linux-x64-resources.tar.gz"
+        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.27/Roxysu-0.1.27-linux-x64-resources.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.26/Roxysu-0.1.26-linux-x64-resources.tar.gz"
+        "url": "https://github.com/Yon-Luc/Roxysu/releases/download/v0.1.27/Roxysu-0.1.27-linux-x64-resources.tar.gz"
       }
     },
     "nixpkgs": {
